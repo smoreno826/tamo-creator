@@ -135,5 +135,5 @@ export const PROYECTO_NUEVO = () => ({
   estilo: null, mensaje: '', audiencia: '', textoPantalla: '', referencias: '', carpetaMaterial: '',
   audio: 'carpeta', carpetaAudio: '',
   plataforma: 'claude', motor: 'hyperframes', modelo: 'claude-sonnet-5-5', esfuerzo: 'high', plan: 'pro', rondas: 2,
-  escenas: [], ajustes: {}, correcciones: [], etapa: 'brief',
+  escenas: [], revisiones: {}, etapa: 'brief',
 });

@@ -1,5 +1,6 @@
 import { esc, avisar, copiar, api } from '../main.js';
-import { correccionesMd, comando, tc } from '../lib/brief.js';
+import { correccionesMd, ajustesTexto, comando, tc } from '../lib/brief.js';
+import { claveDe, revisionDe, cuantasCorrecciones, baseDe } from '../lib/revisiones.js';
 import { estimar, fmtPct } from '../lib/estimador.js';
 
 const VERDE = '#5fe08a';
@@ -31,14 +32,15 @@ function trazar(g, c, W, H, grosor) {
   g.stroke();
 }
 
-function panelParametros(app) {
+/** `revision` = correcciones y ajustes de la versión abierta (null si todavía no se abre ninguna). */
+function panelParametros(app, revision) {
+  if (!revision) return '<p class="tenue">Abre una versión para ver sus parámetros.</p>';
   const pr = app.parametros; if (!pr?.grupos?.length) return '<p class="tenue">Sin parámetros cargados.</p>';
-  const p = app.proyecto;
   return `${pr.esEjemplo ? '<p class="ojo">Estos controles son un ejemplo. Los parámetros definitivos se cargan desde <code>colaboradores/jriesgo/parametros/</code>.</p>' : ''}
   ${pr.grupos.map((g) => `<fieldset class="grupo"><legend>${esc(g.titulo)}</legend>
     ${g.error ? `<p class="alerta">${esc(g.error)}</p>` : ''}
     ${(g.controles || []).map((c) => {
-      const k = `${g.id}.${c.id}`; const v = p.ajustes?.[k] ?? c.base;
+      const k = `${g.id}.${c.id}`; const v = revision.ajustes[k] ?? c.base;
       if (c.tipo === 'opciones') return `<label class="campo"><span>${esc(c.titulo)}</span><select data-ajuste="${esc(k)}">${c.opciones.map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
       return `<label class="campo campo--rango"><span>${esc(c.titulo)} <b class="mono" data-valor-de="${esc(k)}">${v}${esc(c.unidad ? ` ${c.unidad}` : '')}</b></span>
         <input type="range" min="${c.min}" max="${c.max}" step="${c.paso}" value="${v}" data-ajuste="${esc(k)}" data-unidad="${esc(c.unidad || '')}" data-base="${c.base}" /></label>`;
@@ -84,12 +86,17 @@ export function render(app) {
 
       <aside class="rv__der">
         <h2 class="sub">Correcciones <span class="mono tenue" id="rv-cuenta"></span></h2>
+        <p class="tenue rv__version" id="rv-version" role="status"></p>
         <ol class="notas" id="rv-notas"></ol>
-        <details class="plegable" open><summary>Parámetros de corrección</summary><div id="rv-params">${panelParametros(app)}</div></details>
+        <details class="plegable" open><summary>Parámetros de corrección</summary><div id="rv-params">${panelParametros(app, null)}</div></details>
         <div class="rv__enviar">
           <p class="mono tenue" id="rv-costo"></p>
           <button class="btn" id="rv-guardar">Guardar correcciones</button>
-          <div class="cmd" id="rv-cmd-caja" hidden><code id="rv-cmd"></code><button class="btn btn--mini btn--linea" id="rv-copiar">Copiar</button></div>
+          <div id="rv-cmd-caja" hidden>
+            <p class="tenue">Para mandarlas, abre una terminal y copia los comandos uno por uno. Esto usa tu cuenta.</p>
+            <div class="cmd"><code id="rv-cd"></code><button class="btn btn--mini btn--linea" data-copiar-de="rv-cd">Copiar</button></div>
+            <div class="cmd"><code id="rv-cmd"></code><button class="btn btn--mini btn--linea" data-copiar-de="rv-cmd">Copiar</button></div>
+          </div>
         </div>
       </aside>
     </div>
@@ -97,28 +104,45 @@ export function render(app) {
 }
 
 export function montar(el, app) {
-  const p = app.proyecto; p.correcciones ||= []; p.ajustes ||= {};
+  const p = app.proyecto;
   const $ = (s) => el.querySelector(s);
   const video = $('#rv-video'), lienzo = $('#rv-lienzo'), escenario = $('#rv-escenario'), llamada = $('#rv-llamada'), texto = $('#rv-texto'), linea = $('#rv-linea');
   const g = lienzo.getContext('2d');
   let herr = 'circulo', dibujando = null, sel = null, nombreVideo = '', vivo = true, urlLocal = null;
+  let rev = null, esLocal = false; // correcciones y ajustes de la versión abierta: cada versión tiene los suyos
+  const notas = () => rev?.correcciones || [];
+  const params = $('#rv-params');
   const fps = () => p.fps || 30;
   const dur = () => (Number.isFinite(video.duration) ? video.duration : 0);
 
   /* ── fuente del video ── */
-  function cargar(url, nombre) {
-    video.src = url; nombreVideo = nombre; $('#rv-vacio').hidden = true; sel = null; llamada.hidden = true;
+  function cargar(url, nombre, local = false) {
+    video.src = url; nombreVideo = nombre; esLocal = local; sel = null; dibujando = null; llamada.hidden = true;
+    rev = revisionDe(p, claveDe(nombre, local));
+    $('#rv-vacio').hidden = true; $('#rv-cmd-caja').hidden = true;
+    $('#rv-version').textContent = `Estas correcciones y parámetros son solo de ${nombre}.`;
+    params.innerHTML = panelParametros(app, rev);
+    pintarNotas(); app.guardarBorrador();
+  }
+  function pintarOpciones() {
+    for (const o of $('#rv-fuente').options) {
+      if (!o.dataset.nombre) continue;
+      const n = cuantasCorrecciones(p, claveDe(o.dataset.nombre));
+      const t = `${o.dataset.nombre}${n ? ` · ${n} ${n === 1 ? 'corrección' : 'correcciones'}` : ''}`;
+      if (o.textContent !== t) o.textContent = t;
+    }
   }
   if (p.id) api(`/api/proyectos/${p.id}`).then((d) => {
     const s = $('#rv-fuente');
-    s.innerHTML = (d.videos.length ? '' : '<option value="">Aún no hay videos en exports/</option>') + d.videos.map((v) => `<option value="${esc(v.url)}">${esc(v.nombre)}</option>`).join('');
+    s.innerHTML = (d.videos.length ? '' : '<option value="">Aún no hay videos en exports/</option>') + d.videos.map((v) => `<option value="${esc(v.url)}" data-nombre="${esc(v.nombre)}">${esc(v.nombre)}</option>`).join('');
+    pintarOpciones();
     if (d.videos.length) { const u = d.videos[d.videos.length - 1]; s.value = u.url; cargar(u.url, u.nombre); }
   }).catch(() => {});
-  $('#rv-fuente').addEventListener('change', (e) => { if (e.target.value) cargar(e.target.value, e.target.selectedOptions[0].textContent); });
+  $('#rv-fuente').addEventListener('change', (e) => { if (e.target.value) cargar(e.target.value, e.target.selectedOptions[0].dataset.nombre); });
   $('#rv-archivo').addEventListener('change', (e) => {
     const f = e.target.files[0]; if (!f) return;
     if (urlLocal) URL.revokeObjectURL(urlLocal);
-    urlLocal = URL.createObjectURL(f); cargar(urlLocal, f.name);
+    urlLocal = URL.createObjectURL(f); cargar(urlLocal, f.name, true);
   });
   video.addEventListener('loadedmetadata', () => {
     escenario.style.aspectRatio = `${video.videoWidth}/${video.videoHeight}`; escenario.style.setProperty("--ar", (video.videoWidth / video.videoHeight).toFixed(4));
@@ -133,7 +157,7 @@ export function montar(el, app) {
     lienzo.width = Math.max(1, Math.round(r.width * dpr)); lienzo.height = Math.max(1, Math.round(r.height * dpr));
   }
   const ro = new ResizeObserver(medir); ro.observe(escenario);
-  const visibles = () => p.correcciones.filter((c) => c === sel || (video.currentTime >= c.t - 0.04 && video.currentTime <= c.t + (c.dur || 2)));
+  const visibles = () => notas().filter((c) => c === sel || (video.currentTime >= c.t - 0.04 && video.currentTime <= c.t + (c.dur || 2)));
 
   function cuadro() {
     if (!vivo || !lienzo.isConnected) return;
@@ -171,7 +195,7 @@ export function montar(el, app) {
     if (c.puntos.length < 2) return;
     const caja = cajaDe(c); if (caja.w < 0.012 && caja.h < 0.012) return; // un clic sin arrastre no es una marca
     Object.assign(c, { id: Date.now().toString(36), t: Math.round(video.currentTime * 1000) / 1000, dur: 2, texto: '', caja });
-    p.correcciones.push(c); elegir(c, true); pintarNotas(); app.guardarBorrador();
+    rev.correcciones.push(c); elegir(c, true); pintarNotas(); app.guardarBorrador();
   });
 
   /* ── nota junto a la marca ── */
@@ -191,11 +215,11 @@ export function montar(el, app) {
   }
   texto.addEventListener('input', () => { if (!sel) return; sel.texto = texto.value; const t = el.querySelector(`.nota[data-id="${sel.id}"] textarea`); if (t) t.value = texto.value; app.guardarBorrador(); });
   $('#rv-listo').addEventListener('click', () => elegir(null));
-  $('#rv-quitar').addEventListener('click', () => { p.correcciones = p.correcciones.filter((c) => c !== sel); elegir(null); pintarMarcas(); app.guardarBorrador(); });
+  $('#rv-quitar').addEventListener('click', () => { rev.correcciones = notas().filter((c) => c !== sel); elegir(null); pintarMarcas(); app.guardarBorrador(); });
 
   /* ── lista y marcas en la línea de tiempo ── */
   function pintarNotas() {
-    const orden = [...p.correcciones].sort((a, b) => a.t - b.t);
+    const orden = [...notas()].sort((a, b) => a.t - b.t);
     $('#rv-cuenta').textContent = orden.length ? `· ${orden.length}` : '';
     $('#rv-notas').innerHTML = orden.length ? orden.map((c, i) => `
       <li class="nota ${c === sel ? 'is-on' : ''}" data-id="${c.id}">
@@ -203,17 +227,17 @@ export function montar(el, app) {
           <label class="mono tenue">durante <input type="number" min="0" max="60" step="0.5" value="${c.dur}" data-dur aria-label="Segundos que aplica" /> s</label>
           <button class="enlace enlace--malo" data-borrar aria-label="Quitar corrección">Quitar</button></header>
         <textarea rows="2" placeholder="Corrección es…" aria-label="Texto de la corrección">${esc(c.texto)}</textarea>
-      </li>`).join('') : '<li class="tenue">Todavía no marcas nada. Arrastra sobre el video para encerrar lo que no te gustó.</li>';
-    pintarMarcas(); pintarCosto();
+      </li>`).join('') : `<li class="tenue">${rev ? 'En esta versión todavía no marcas nada. Arrastra sobre el video para encerrar lo que no te gustó.' : 'Abre una versión para ver o agregar correcciones.'}</li>`;
+    pintarMarcas(); pintarCosto(); pintarOpciones();
   }
   function pintarMarcas() {
     const d = dur(); if (!d) { $('#rv-marcas').innerHTML = ''; return; }
-    $('#rv-marcas').innerHTML = [...p.correcciones].sort((a, b) => a.t - b.t).map((c, i) => `<button class="marca ${c === sel ? 'is-on' : ''}" style="left:${(c.t / d) * 100}%;--ancho:${((c.dur || 0) / d) * 100}%" data-id="${c.id}" aria-label="Corrección ${i + 1} en ${tc(c.t, fps())}"></button>`).join('');
+    $('#rv-marcas').innerHTML = [...notas()].sort((a, b) => a.t - b.t).map((c, i) => `<button class="marca ${c === sel ? 'is-on' : ''}" style="left:${(c.t / d) * 100}%;--ancho:${((c.dur || 0) / d) * 100}%" data-id="${c.id}" aria-label="Corrección ${i + 1} en ${tc(c.t, fps())}"></button>`).join('');
   }
-  const porId = (id) => p.correcciones.find((c) => c.id === id);
+  const porId = (id) => notas().find((c) => c.id === id);
   $('#rv-notas').addEventListener('click', (ev) => {
     const li = ev.target.closest('.nota'); if (!li) return; const c = porId(li.dataset.id);
-    if ('borrar' in ev.target.dataset) { p.correcciones = p.correcciones.filter((x) => x !== c); if (sel === c) elegir(null); else pintarNotas(); app.guardarBorrador(); }
+    if ('borrar' in ev.target.dataset) { rev.correcciones = notas().filter((x) => x !== c); if (sel === c) elegir(null); else pintarNotas(); app.guardarBorrador(); }
     else if ('irA' in ev.target.dataset) elegir(c);
   });
   $('#rv-notas').addEventListener('input', (ev) => {
@@ -246,15 +270,14 @@ export function montar(el, app) {
   el.querySelectorAll('[data-herr]').forEach((b) => b.addEventListener('click', () => { herr = b.dataset.herr; el.querySelectorAll('[data-herr]').forEach((x) => { x.classList.toggle('is-on', x === b); x.setAttribute('aria-pressed', x === b); }); }));
 
   /* ── parámetros ── */
-  const params = $('#rv-params');
   params.addEventListener('input', (ev) => {
-    const k = ev.target.dataset.ajuste; if (!k) return;
-    const v = ev.target.type === 'range' ? Number(ev.target.value) : ev.target.value; p.ajustes[k] = v;
+    const k = ev.target.dataset.ajuste; if (!k || !rev) return;
+    const v = ev.target.type === 'range' ? Number(ev.target.value) : ev.target.value; rev.ajustes[k] = v;
     const b = params.querySelector(`[data-valor-de="${k}"]`); if (b) b.textContent = `${v}${ev.target.dataset.unidad ? ` ${ev.target.dataset.unidad}` : ''}`;
     app.guardarBorrador();
   });
-  params.addEventListener('click', (ev) => { if (ev.target.id === 'rv-restablecer') { p.ajustes = {}; params.innerHTML = panelParametros(app); app.guardarBorrador(); } });
-  if (!app.parametros) app.cargarParametros().then(() => { if (vivo) params.innerHTML = panelParametros(app); });
+  params.addEventListener('click', (ev) => { if (ev.target.id === 'rv-restablecer' && rev) { rev.ajustes = {}; params.innerHTML = panelParametros(app, rev); app.guardarBorrador(); } });
+  if (!app.parametros) app.cargarParametros().then(() => { if (vivo) params.innerHTML = panelParametros(app, rev); });
 
   /* ── guardar: documento + capturas para el agente ── */
   function pintarCosto() {
@@ -263,35 +286,43 @@ export function montar(el, app) {
     $('#rv-costo').textContent = ronda == null ? 'Cada ronda de corrección se paga por uso en tu API.' : `Mandar esta ronda: ≈ ${fmtPct(ronda)} de una ventana de 5 h (estimado).`;
   }
   const irA = (t) => new Promise((ok) => { if (Math.abs(video.currentTime - t) < 0.001) return ok(); video.addEventListener('seeked', ok, { once: true }); video.currentTime = t; });
-  async function capturas() {
-    const img = {}; const orden = [...p.correcciones].sort((a, b) => a.t - b.t);
+  async function capturas(base, revision) {
+    const img = {}; const orden = [...revision.correcciones].sort((a, b) => a.t - b.t);
     const W = Math.min(1280, video.videoWidth), H = Math.round(W * video.videoHeight / video.videoWidth);
     const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const g2 = c2.getContext('2d');
     for (let i = 0; i < orden.length; i++) {
       await irA(orden[i].t);
       g2.drawImage(video, 0, 0, W, H); trazar(g2, orden[i], W, H, Math.max(3, W / 300));
-      orden[i].imagen = `c${String(i + 1).padStart(2, '0')}.png`;
+      orden[i].imagen = `${base}-c${String(i + 1).padStart(2, '0')}.png`;
       img[orden[i].imagen] = c2.toDataURL('image/png');
     }
     return img;
   }
   $('#rv-guardar').addEventListener('click', async (ev) => {
-    const hayAjustes = Object.keys(p.ajustes).length > 0;
-    if (!p.correcciones.length && !hayAjustes) return avisar('No hay nada que guardar: marca algo o mueve un parámetro.', true);
+    if (!rev) return avisar('Primero abre la versión que quieres corregir.', true);
+    const grupos = app.parametros?.grupos || [];
+    // Se fija la versión desde el inicio: aunque tarde en sacar las capturas, no se mezcla con otra.
+    const revision = rev, nombre = nombreVideo, local = esLocal;
+    if (!revision.correcciones.length && !ajustesTexto(revision.ajustes, grupos).length) return avisar('No hay nada que guardar: marca algo o mueve un parámetro.', true);
     if (!p.id) return avisar('Este video no pertenece a un proyecto. Crea uno en «Crear» para guardar las correcciones.', true);
-    const sinTexto = p.correcciones.filter((c) => !c.texto?.trim()).length;
-    const boton = ev.currentTarget; boton.disabled = true;
+    const sinTexto = revision.correcciones.filter((c) => !c.texto?.trim()).length;
+    const bloquear = [ev.currentTarget, $('#rv-fuente'), $('#rv-archivo')];
+    bloquear.forEach((x) => { x.disabled = true; });
     try {
       elegir(null);
-      const img = dur() ? await capturas() : {};
+      const base = baseDe(nombre, local), doc = `CORRECCIONES-${base}.md`;
+      const img = dur() ? await capturas(base, revision) : {};
       p.etapa = 'correccion';
-      await app.guardar({ 'CORRECCIONES.md': correccionesMd(p, nombreVideo) }, img);
-      $('#rv-cmd-caja').hidden = false; $('#rv-cmd').textContent = comando(p, 'CORRECCIONES.md');
-      avisar(sinTexto ? `Guardado. Ojo: ${sinTexto} marca(s) no tienen texto.` : `Guardado: CORRECCIONES.md y ${Object.keys(img).length} captura(s).`, Boolean(sinTexto));
+      await app.guardar({ [doc]: correccionesMd(p, { nombre, local, revision, grupos }) }, img);
+      $('#rv-cmd-caja').hidden = false;
+      $('#rv-cd').textContent = `cd "${p.carpeta}"`;
+      $('#rv-cmd').textContent = comando(p, doc);
+      const n = Object.keys(img).length;
+      avisar(sinTexto ? `Guardado. Ojo: ${sinTexto === 1 ? 'hay 1 marca' : `hay ${sinTexto} marcas`} sin texto.` : `Guardado: ${doc}${n ? ` y ${n} ${n === 1 ? 'captura' : 'capturas'}` : ''}.`, Boolean(sinTexto));
     } catch (e) { avisar(`No se pudo guardar: ${e.message}`, true); }
-    boton.disabled = false;
+    bloquear.forEach((x) => { x.disabled = false; });
   });
-  $('#rv-copiar').addEventListener('click', () => copiar($('#rv-cmd').textContent));
+  $('#rv-cmd-caja').addEventListener('click', (ev) => { const de = ev.target.dataset.copiarDe; if (de) copiar($(`#${de}`).textContent); });
 
   medir(); pintarNotas(); requestAnimationFrame(cuadro);
   return () => { vivo = false; ro.disconnect(); document.removeEventListener('keydown', teclas); video.pause(); if (urlLocal) URL.revokeObjectURL(urlLocal); };

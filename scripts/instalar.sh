@@ -2,15 +2,15 @@
 # TAMO CREATOR · instalación en macOS y Linux
 #   bash scripts/instalar.sh            revisa e instala lo de la app
 #   bash scripts/instalar.sh --todo     además instala las herramientas de npm que falten
-#   bash scripts/instalar.sh --skills   además copia las skills abiertas a ~/.claude/skills
+#   bash scripts/instalar.sh --skills   además instala las skills incluidas para Claude Code y Codex
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 TODO=0; SKILLS=0
 for a in "$@"; do [ "$a" = "--todo" ] && TODO=1; [ "$a" = "--skills" ] && SKILLS=1; done
 
-command -v node >/dev/null || { echo "Falta Node.js 20 o superior: https://nodejs.org"; exit 1; }
-[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 20 ] || { echo "Se necesita Node 20 o superior (tienes $(node -v))."; exit 1; }
+command -v node >/dev/null || { echo "Falta Node.js 22 o superior: https://nodejs.org"; exit 1; }
+[ "$(node -p 'process.versions.node.split(".")[0]')" -ge 22 ] || { echo "Se necesita Node 22 o superior, porque lo pide Hyperframes (tienes $(node -v))."; exit 1; }
 echo "[ok] Node $(node -v)"
 
 faltan=()
@@ -20,7 +20,6 @@ revisa ffmpeg "FFmpeg" "brew install ffmpeg   (o: sudo apt install ffmpeg)"
 revisa claude "Claude Code" "npm install -g @anthropic-ai/claude-code"
 revisa codex "Codex" "npm install -g @openai/codex"
 revisa higgsfield "Higgsfield" "npm install -g @higgsfield/cli"
-revisa hyperframes "Hyperframes" "npm install -g hyperframes"
 
 npm install
 
@@ -32,12 +31,14 @@ if [ ${#faltan[@]} -gt 0 ]; then
   done
 fi
 
-if [ $SKILLS -eq 1 ] && [ -d skills/vendor ]; then
-  mkdir -p "$HOME/.claude/skills"
-  for s in skills/vendor/*/; do
-    n=$(basename "$s"); [ -e "$HOME/.claude/skills/$n" ] || cp -R "$s" "$HOME/.claude/skills/$n"
-  done
-  echo "Skills copiadas a ~/.claude/skills (las que ya tenías no se tocaron)."
+if [ $SKILLS -eq 1 ]; then
+  echo; echo "Instalando las skills incluidas (no se toca ninguna que ya tengas)…"
+  node scripts/instalar-skills.mjs
+fi
+
+if [ $TODO -eq 1 ]; then
+  echo; echo "Preparando el navegador que usa Hyperframes para exportar (si falta, se descarga)…"
+  HYPERFRAMES_NO_TELEMETRY=1 npx --no-install hyperframes browser ensure || echo "No quedó listo. Hyperframes lo intentará de nuevo al exportar."
 fi
 
 echo; echo "Inicia sesión con TUS cuentas:  claude  ·  codex  ·  higgsfield auth login"

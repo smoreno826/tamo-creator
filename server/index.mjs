@@ -1,19 +1,27 @@
 // TAMO CREATOR · servidor local.
-// Solo escucha en 127.0.0.1. No guarda llaves, no cobra nada y no llama a ninguna API de pago:
-// todo lo que cuesta pasa por las herramientas donde el usuario ya inició sesión (claude, codex, higgsfield).
+// Solo escucha en 127.0.0.1 y solo atiende a su propia página. No guarda llaves y no gasta nada por su cuenta:
+// todo lo que cuesta pasa por las herramientas donde el usuario ya inició sesión, y solo después de que lo confirma.
+//
+//   procesos.mjs    arrancar y detener programas
+//   permisos.mjs    qué puede hacer Claude en cada proyecto
+//   agente.mjs      poner a trabajar a Claude, ver su avance, responderle y detenerlo
+//   higgsfield.mjs  cotizar, aprobar y descargar IA generativa
 
 import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { PLATAFORMAS, ESFUERZOS } from '../src/data/opciones.js';
+import { correr, resolver } from './procesos.mjs';
+import { escribirPermisos, carpetasDe, necesita } from './permisos.mjs';
+import * as agente from './agente.mjs';
+import * as hf from './higgsfield.mjs';
 
+const { ErrorUsuario } = agente;
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROD = process.argv.includes('--prod');
-const DIR_PROYECTOS = path.join(RAIZ, 'proyectos');
-const DIR_PARAMS_COLAB = path.join(RAIZ, 'colaboradores', 'jriesgo', 'parametros');
-const DIR_PARAMS_BASE = path.join(RAIZ, 'src', 'data', 'parametros');
 
 // .env mínimo (sin dependencias)
 try {
@@ -22,11 +30,16 @@ try {
     if (m && !(m[1] in process.env)) process.env[m[1]] = m[2];
   }
 } catch { /* sin .env: normal */ }
+
 const PUERTO = Number(process.env.PUERTO || process.env.PORT || 5180);
+const DIR_PROYECTOS = path.resolve(process.env.TAMO_PROYECTOS || path.join(RAIZ, 'proyectos')); // otra carpeta solo para pruebas
+const DIR_PARAMS_COLAB = path.join(RAIZ, 'colaboradores', 'jriesgo', 'parametros');
+const DIR_PARAMS_BASE = path.join(RAIZ, 'src', 'data', 'parametros');
+const ANFITRIONES = new Set([`localhost:${PUERTO}`, `127.0.0.1:${PUERTO}`]);
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon',
   '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.woff2': 'font/woff2', '.md': 'text/markdown; charset=utf-8',
 };
 
@@ -37,67 +50,77 @@ const json = (res, codigo, datos) => {
 };
 const idSeguro = (id) => (typeof id === 'string' && /^[a-z0-9][a-z0-9-]{0,60}$/.test(id) ? id : null);
 const nombreSeguro = (n) => (typeof n === 'string' && /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,80}\.(md|json|png|txt)$/.test(n) ? n : null);
+const primeraLinea = (t) => (t.split(/\r?\n/).find((l) => l.trim()) || '').trim().slice(0, 90);
 
 async function cuerpo(req, limite = 40 * 1024 * 1024) {
   const partes = []; let total = 0;
-  for await (const p of req) { total += p.length; if (total > limite) throw new Error('Cuerpo demasiado grande'); partes.push(p); }
+  for await (const p of req) { total += p.length; if (total > limite) throw new ErrorUsuario(413, 'Es demasiada información para guardarla de una vez.'); partes.push(p); }
   const texto = Buffer.concat(partes).toString('utf8');
-  return texto ? JSON.parse(texto) : {};
+  try { return texto ? JSON.parse(texto) : {}; } catch { throw new ErrorUsuario(400, 'La solicitud no es válida.'); }
 }
 
-/** Corre un comando corto y devuelve su salida. Nunca lanza. */
-function correr(cmd, args, { ms = 12000, cwd = RAIZ } = {}) {
-  return new Promise((resolve) => {
-    let salida = ''; let listo = false;
-    const fin = (ok) => { if (!listo) { listo = true; resolve({ ok, salida: salida.trim() }); } };
-    let hijo;
-    try { hijo = spawn(cmd, args, { cwd, shell: process.platform === 'win32', windowsHide: true }); }
-    catch { return fin(false); }
-    const reloj = setTimeout(() => { try { hijo.kill(); } catch {} fin(false); }, ms);
-    hijo.stdout?.on('data', (d) => { salida += d; });
-    hijo.stderr?.on('data', (d) => { salida += d; });
-    hijo.on('error', () => { clearTimeout(reloj); fin(false); });
-    hijo.on('close', (c) => { clearTimeout(reloj); fin(c === 0); });
-  });
+async function abrirProyecto(valor) {
+  const id = idSeguro(valor);
+  if (!id) throw new ErrorUsuario(400, 'Identificador inválido.');
+  const dir = path.join(DIR_PROYECTOS, id);
+  try { return { id, dir, p: JSON.parse(await fsp.readFile(path.join(dir, 'proyecto.json'), 'utf8')) }; }
+  catch { throw new ErrorUsuario(404, 'No existe ese proyecto.'); }
 }
-const primeraLinea = (t) => (t.split(/\r?\n/).find((l) => l.trim()) || '').trim().slice(0, 90);
 
 /* ── estado de las conexiones ── */
+function hyperframes() {
+  let version = null;
+  try { version = JSON.parse(fs.readFileSync(path.join(RAIZ, 'node_modules', 'hyperframes', 'package.json'), 'utf8')).version; } catch { /* falta npm install */ }
+  const casa = os.homedir();
+  const dirClaude = process.env.CLAUDE_CONFIG_DIR || path.join(casa, '.claude');
+  const tiene = (...ruta) => fs.existsSync(path.join(...ruta, 'skills', 'hyperframes', 'SKILL.md'));
+  let plugin = false;
+  try { plugin = /"hyperframes@/.test(fs.readFileSync(path.join(dirClaude, 'plugins', 'installed_plugins.json'), 'utf8')); } catch { /* sin plugins */ }
+  return { version, skillClaude: plugin || tiene(dirClaude), skillCodex: tiene(casa, '.agents') || tiene(process.env.CODEX_HOME || path.join(casa, '.codex')) };
+}
+
 let cacheEstado = null;
 async function estado(forzar) {
   if (cacheEstado && !forzar && Date.now() - cacheEstado.t < 60000) return cacheEstado.v;
-  const [claude, codex, hf, hfCuenta, hyper, ffmpeg] = await Promise.all([
-    correr('claude', ['--version']),
-    correr('codex', ['--version']),
-    correr('higgsfield', ['--help'], { ms: 8000 }),
-    correr('higgsfield', ['account', 'status', '--json'], { ms: 15000 }),
-    correr('npm', ['ls', '-g', 'hyperframes', '--depth=0'], { ms: 20000 }),
-    correr('ffmpeg', ['-version']),
+  const [claude, codex, cuenta, ffmpeg] = await Promise.all([
+    correr('claude', ['--version']), correr('codex', ['--version']), hf.cuenta(), correr('ffmpeg', ['-version']),
   ]);
-  // De la cuenta de Higgsfield solo se pasa el plan y los créditos: nunca el correo ni el token.
-  let cuenta = null;
-  if (hfCuenta.ok) {
-    try {
-      const d = JSON.parse(hfCuenta.salida);
-      const plano = JSON.stringify(d);
-      const cred = plano.match(/"(?:credits|balance|available_credits|credits_balance)"\s*:\s*([0-9.]+)/i);
-      const plan = plano.match(/"(?:plan|plan_name|subscription_plan|plan_type)"\s*:\s*"([^"]{1,40})"/i);
-      cuenta = { creditos: cred ? Number(cred[1]) : null, plan: plan ? plan[1] : null };
-    } catch { cuenta = { creditos: null, plan: null }; }
-  }
+  const h = hyperframes();
   const v = {
     plataforma: process.platform,
     node: process.version,
     herramientas: {
       claude: { ok: claude.ok, detalle: claude.ok ? primeraLinea(claude.salida) : null },
       codex: { ok: codex.ok, detalle: codex.ok ? primeraLinea(codex.salida) : null },
-      higgsfield: { ok: hf.ok, sesion: hfCuenta.ok, cuenta, llaveEnv: Boolean(process.env.HIGGSFIELD_API_KEY) },
-      hyperframes: { ok: hyper.ok && /hyperframes@/.test(hyper.salida), detalle: (hyper.salida.match(/hyperframes@[\d.]+/) || [null])[0] },
+      higgsfield: { ok: cuenta.instalado, sesion: cuenta.sesion, cuenta: cuenta.sesion ? { creditos: cuenta.creditos, plan: cuenta.plan } : null, llaveEnv: Boolean(process.env.HIGGSFIELD_API_KEY) },
+      hyperframes: { ok: Boolean(h.version), detalle: h.version ? `hyperframes@${h.version}` : null, skillClaude: h.skillClaude, skillCodex: h.skillCodex },
       ffmpeg: { ok: ffmpeg.ok, detalle: ffmpeg.ok ? primeraLinea(ffmpeg.salida).replace(/ Copyright.*/, '') : null },
     },
   };
   cacheEstado = { t: Date.now(), v };
   return v;
+}
+
+/** Revisa que no falte nada ANTES de gastar, y dice qué podrá hacer Claude. */
+async function revisarListo(dir, p) {
+  const { carpetas, resumen } = await escribirPermisos(dir, p, RAIZ);
+  const errores = [], avisos = [];
+  const h = hyperframes();
+  if (p.plataforma !== 'claude') errores.push('Con Codex, la producción se inicia desde la terminal.');
+  else if (!resolver('claude')) errores.push('No encontré Claude Code. Revisa la sección Conexiones.');
+  if (!resolver('ffmpeg')) errores.push('Falta FFmpeg: sin él no se puede exportar el video. Revisa la sección Conexiones.');
+  if (p.motor === 'hyperframes') {
+    if (!h.version) errores.push('Falta Hyperframes. En la carpeta de la app, corre: npm install');
+    if (p.plataforma === 'codex' ? !h.skillCodex : !h.skillClaude) errores.push('Falta la skill de Hyperframes. En la carpeta de la app, corre: npm run instalar-skills');
+  }
+  for (const c of carpetas) if (c.error) errores.push(`Carpeta de ${c.nombre}${c.ruta ? ` (${c.ruta})` : ''}: ${c.error}`);
+  if (p.audio === 'carpeta' && !String(p.carpetaAudio || '').trim()) avisos.push('No indicaste tu carpeta de sonidos: el video saldrá sin audio.');
+  if (necesita(p, 'higgsfield')) {
+    const c = await hf.cuenta();
+    if (!c.instalado) errores.push('Este tipo de video necesita Higgsfield y no lo encontré. Revisa la sección Conexiones.');
+    else if (!c.sesion) errores.push('No pude entrar a tu cuenta de Higgsfield. Inicia sesión con: higgsfield auth login');
+  }
+  return { errores, avisos, ...resumen };
 }
 
 /* ── parámetros de corrección (los aporta jriesgo; hay un ejemplo de respaldo) ── */
@@ -135,11 +158,36 @@ async function listarProyectos() {
 }
 
 async function videosDe(id) {
-  const dir = path.join(DIR_PROYECTOS, id, 'exports');
   try {
-    const archivos = await fsp.readdir(dir);
-    return archivos.filter((a) => /\.(mp4|webm|mov)$/i.test(a)).sort().map((a) => ({ nombre: a, url: `/media/${id}/${encodeURIComponent(a)}` }));
+    const archivos = await fsp.readdir(path.join(DIR_PROYECTOS, id, 'exports'));
+    return archivos.filter((a) => /\.(mp4|webm|mov)$/i.test(a)).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).map((a) => ({ nombre: a, url: `/media/${id}/${encodeURIComponent(a)}` }));
   } catch { return []; }
+}
+
+/** Guarda proyecto.json, los documentos que arma la interfaz (BRIEF.md, PROMPT.md…) y las capturas. */
+async function guardarProyecto(req, res, id) {
+  const dir = path.join(DIR_PROYECTOS, id);
+  const { proyecto, archivos = {}, imagenes = {} } = await cuerpo(req);
+  await fsp.mkdir(path.join(dir, 'exports'), { recursive: true });
+  await fsp.mkdir(path.join(dir, 'assets'), { recursive: true });
+  if (proyecto) {
+    await fsp.writeFile(path.join(dir, 'proyecto.json'), JSON.stringify({ ...proyecto, id, actualizado: new Date().toISOString() }, null, 2));
+    await escribirPermisos(dir, proyecto, RAIZ); // también los usa el comando de la terminal
+    // En segundo plano y gratis: deja listos los modelos para cuando el agente los necesite.
+    if (necesita(proyecto, 'higgsfield')) hf.prepararCatalogo(DIR_PROYECTOS, dir).catch(() => { /* se avisa al revisar antes de producir */ });
+  }
+  for (const [nombre, texto] of Object.entries(archivos)) {
+    const n = nombreSeguro(nombre);
+    if (n && n !== 'proyecto.json' && typeof texto === 'string') await fsp.writeFile(path.join(dir, n), texto);
+  }
+  const escritas = [];
+  if (Object.keys(imagenes).length) await fsp.mkdir(path.join(dir, 'correcciones'), { recursive: true });
+  for (const [nombre, dataUrl] of Object.entries(imagenes)) {
+    const n = nombreSeguro(nombre);
+    const b = typeof dataUrl === 'string' && dataUrl.match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
+    if (n && b) { await fsp.writeFile(path.join(dir, 'correcciones', n), Buffer.from(b[1], 'base64')); escritas.push(n); }
+  }
+  return json(res, 200, { ok: true, id, carpeta: dir, imagenes: escritas });
 }
 
 /** Sirve un archivo con soporte de rangos (necesario para moverse en el video). */
@@ -160,76 +208,87 @@ function servirArchivo(req, res, ruta) {
   });
 }
 
-/* ── ejecución con la cuenta del usuario ── */
-const MODELOS_CLAUDE = new Set(['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']);
-const ESFUERZOS = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
-let enCurso = null;
+/* ── producir y responder: lo único que consume la cuenta de Claude ── */
+const modeloValido = (m) => PLATAFORMAS.claude.modelos.some((x) => x.id === m);
+const esfuerzoValido = (e) => ESFUERZOS.some((x) => x.id === e);
+const exigirConfirmacion = (valor, que) => { if (valor !== true) throw new ErrorUsuario(400, `Falta tu confirmación: ${que}.`); };
 
 async function ejecutar(req, res) {
   const { id, archivo, modelo, esfuerzo, confirmado } = await cuerpo(req);
-  const pid = idSeguro(id); const arch = nombreSeguro(archivo);
-  if (!pid || !arch) return json(res, 400, { error: 'Proyecto o archivo inválido' });
-  if (!MODELOS_CLAUDE.has(modelo) || !ESFUERZOS.has(esfuerzo)) return json(res, 400, { error: 'Modelo o esfuerzo no reconocido' });
-  if (confirmado !== true) return json(res, 400, { error: 'Falta confirmar: esta acción consume uso de tu cuenta de Claude.' });
-  if (enCurso) return json(res, 409, { error: 'Ya hay una generación en curso.' });
-  const dir = path.join(DIR_PROYECTOS, pid);
-  let prompt;
-  try { prompt = await fsp.readFile(path.join(dir, arch), 'utf8'); } catch { return json(res, 404, { error: 'No existe ese archivo en el proyecto' }); }
+  const arch = nombreSeguro(archivo);
+  if (!arch?.endsWith('.md')) throw new ErrorUsuario(400, 'El archivo del encargo no es válido.');
+  if (!modeloValido(modelo) || !esfuerzoValido(esfuerzo)) throw new ErrorUsuario(400, 'Modelo o esfuerzo no reconocido.');
+  exigirConfirmacion(confirmado, 'esta acción consume uso de tu cuenta de Claude');
+  const pr = await abrirProyecto(id);
+  const lugar = agente.reservar({ dir: pr.dir, id: pr.id, nombre: pr.p.nombre });
+  try {
+    const { errores } = await revisarListo(pr.dir, pr.p);
+    if (errores.length) throw new ErrorUsuario(412, `No se empezó ni se gastó nada. ${errores.join(' ')}`);
+    if (necesita(pr.p, 'higgsfield')) await hf.prepararCatalogo(DIR_PROYECTOS, pr.dir);
+    let mensaje;
+    try { mensaje = await fsp.readFile(path.join(pr.dir, arch), 'utf8'); } catch { throw new ErrorUsuario(404, 'No existe ese archivo en el proyecto.'); }
+    return json(res, 202, await agente.arrancar(lugar, { archivo: arch, modelo, esfuerzo, mensaje }));
+  } catch (e) { agente.soltar(lugar); throw e; }
+}
 
-  res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
-  res.write(`[TAMO CREATOR] claude --model ${modelo} --effort ${esfuerzo}  (carpeta: proyectos/${pid})\n\n`);
-  // El prompt entra por la entrada estándar: nada de lo que escribe el usuario toca la línea de comandos.
-  const hijo = spawn('claude', ['-p', '--model', modelo, '--effort', esfuerzo, '--permission-mode', 'acceptEdits'],
-    { cwd: dir, shell: process.platform === 'win32', windowsHide: true });
-  enCurso = hijo;
-  hijo.stdin.end(prompt);
-  hijo.stdout.on('data', (d) => res.write(d));
-  hijo.stderr.on('data', (d) => res.write(d));
-  hijo.on('error', (e) => { res.write(`\n[error] ${e.message}\n`); });
-  hijo.on('close', (c) => { enCurso = null; res.end(`\n[TAMO CREATOR] Terminó con código ${c}.\n`); });
-  req.on('close', () => { if (enCurso === hijo && !res.writableEnded) { try { hijo.kill(); } catch {} enCurso = null; } });
+async function responder(req, res) {
+  const { id, texto, generaciones, confirmado } = await cuerpo(req);
+  exigirConfirmacion(confirmado, 'responder también consume uso de tu cuenta de Claude');
+  const pr = await abrirProyecto(id);
+  const lugar = agente.reservar({ dir: pr.dir, id: pr.id, nombre: pr.p.nombre });
+  try {
+    const previa = await agente.ultima(pr.dir);
+    if (!previa?.sesion || !previa.conversacion || !modeloValido(previa.modelo) || !esfuerzoValido(previa.esfuerzo)) throw new ErrorUsuario(409, 'En este proyecto no hay una conversación con Claude que se pueda continuar.');
+    const mensaje = generaciones ? await hf.mensajeParaAgente(pr.dir) : String(texto ?? '').trim();
+    if (!mensaje || mensaje.length > 12000) throw new ErrorUsuario(400, 'Escribe tu respuesta (máximo 12,000 caracteres).');
+    await escribirPermisos(pr.dir, pr.p, RAIZ);
+    const e = await agente.arrancar(lugar, { archivo: previa.archivo, modelo: previa.modelo, esfuerzo: previa.esfuerzo, mensaje, previa, tuMensaje: generaciones ? 'Le avisaste a Claude qué pasó con las generaciones.' : mensaje });
+    if (generaciones) await hf.marcarAvisada(pr.dir);
+    return json(res, 202, e);
+  } catch (e) { agente.soltar(lugar); throw e; }
 }
 
 /* ── API ── */
 async function api(req, res, url) {
-  const ruta = url.pathname;
-  if (req.method === 'GET' && ruta === '/api/estado') return json(res, 200, await estado(url.searchParams.has('forzar')));
-  if (req.method === 'GET' && ruta === '/api/parametros') return json(res, 200, await parametros());
-  if (req.method === 'GET' && ruta === '/api/proyectos') return json(res, 200, await listarProyectos());
+  const ruta = url.pathname, GET = req.method === 'GET', POST = req.method === 'POST';
+  if (GET && ruta === '/api/estado') return json(res, 200, await estado(url.searchParams.has('forzar')));
+  if (GET && ruta === '/api/parametros') return json(res, 200, await parametros());
+  if (GET && ruta === '/api/proyectos') return json(res, 200, await listarProyectos());
 
-  const m = ruta.match(/^\/api\/proyectos\/([^/]+)(\/[a-z]+)?$/);
+  if (GET && ruta === '/api/ejecucion') {
+    const id = idSeguro(url.searchParams.get('proyecto'));
+    const desde = Number(url.searchParams.get('desde')) || 0;
+    return json(res, 200, { activa: agente.enCurso(), generando: hf.hayGeneraciones(), proyecto: id ? await agente.consultar(path.join(DIR_PROYECTOS, id), id, desde) : null });
+  }
+  if (POST && ruta === '/api/ejecutar') return ejecutar(req, res);
+  if (POST && ruta === '/api/responder') return responder(req, res);
+  if (POST && ruta === '/api/detener') {
+    await cuerpo(req);
+    const r = await agente.detener();
+    if (!r.detenido) throw new ErrorUsuario(500, `No pude comprobar que Claude se detuvo. Ciérralo desde el Administrador de tareas (proceso ${r.pid}): puede seguir gastando.`);
+    return json(res, 200, r);
+  }
+
+  const m = ruta.match(/^\/api\/proyectos\/([^/]+)(?:\/([a-z]+))?$/);
   if (m) {
-    const id = idSeguro(m[1]);
-    if (!id) return json(res, 400, { error: 'Identificador inválido' });
-    const dir = path.join(DIR_PROYECTOS, id);
-    if (req.method === 'GET' && !m[2]) {
-      try {
-        const p = JSON.parse(await fsp.readFile(path.join(dir, 'proyecto.json'), 'utf8'));
-        return json(res, 200, { ...p, id, videos: await videosDe(id), carpeta: dir });
-      } catch { return json(res, 404, { error: 'No existe el proyecto' }); }
-    }
-    if (req.method === 'POST' && !m[2]) {
-      // Guarda proyecto.json y los documentos que arma la interfaz (BRIEF.md, PROMPT.md, CORRECCIONES.md…)
-      const { proyecto, archivos = {}, imagenes = {} } = await cuerpo(req);
-      await fsp.mkdir(path.join(dir, 'exports'), { recursive: true });
-      await fsp.mkdir(path.join(dir, 'assets'), { recursive: true });
-      if (proyecto) await fsp.writeFile(path.join(dir, 'proyecto.json'), JSON.stringify({ ...proyecto, id, actualizado: new Date().toISOString() }, null, 2));
-      for (const [nombre, texto] of Object.entries(archivos)) {
-        const n = nombreSeguro(nombre);
-        if (n && typeof texto === 'string') await fsp.writeFile(path.join(dir, n), texto);
-      }
-      const escritas = [];
-      if (Object.keys(imagenes).length) await fsp.mkdir(path.join(dir, 'correcciones'), { recursive: true });
-      for (const [nombre, dataUrl] of Object.entries(imagenes)) {
-        const n = nombreSeguro(nombre);
-        const b = typeof dataUrl === 'string' && dataUrl.match(/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/);
-        if (n && b) { await fsp.writeFile(path.join(dir, 'correcciones', n), Buffer.from(b[1], 'base64')); escritas.push(n); }
-      }
-      return json(res, 200, { ok: true, id, carpeta: dir, imagenes: escritas });
+    const id = idSeguro(m[1]), parte = m[2];
+    if (!id) throw new ErrorUsuario(400, 'Identificador inválido.');
+    if (POST && !parte) return guardarProyecto(req, res, id);
+    const pr = await abrirProyecto(id);
+    if (GET && !parte) return json(res, 200, { ...pr.p, id, videos: await videosDe(id), carpeta: pr.dir });
+    if (GET && parte === 'listo') return json(res, 200, await revisarListo(pr.dir, pr.p));
+
+    // Solo las grabaciones del usuario se pueden subir a Higgsfield (además de lo que esté en el proyecto).
+    const base = { dir: pr.dir, id, carpetas: carpetasDe(pr.p, RAIZ).filter((c) => !c.error && c.nombre === 'grabaciones').map((c) => c.ruta) };
+    if (GET && parte === 'generaciones') return json(res, 200, await hf.consultarGeneraciones(base));
+    if (POST && parte === 'cotizar') { await cuerpo(req); return json(res, 200, await hf.cotizar(base)); }
+    if (POST && parte === 'rechazar') { await cuerpo(req); return json(res, 200, await hf.rechazar(base)); }
+    if (POST && parte === 'aprobar') {
+      const { cotizacion, ids, total, confirmado } = await cuerpo(req);
+      exigirConfirmacion(confirmado, 'esta acción gasta créditos de tu cuenta de Higgsfield');
+      return json(res, 202, await hf.aprobar({ ...base, cotizacion, ids, total }));
     }
   }
-  if (req.method === 'POST' && ruta === '/api/ejecutar') return ejecutar(req, res);
-  if (req.method === 'POST' && ruta === '/api/detener') { if (enCurso) { try { enCurso.kill(); } catch {} enCurso = null; } return json(res, 200, { ok: true }); }
   return json(res, 404, { error: 'Ruta desconocida' });
 }
 
@@ -240,12 +299,20 @@ if (!PROD) {
   vite = await createServer({ root: RAIZ, server: { middlewareMode: true, hmr: { port: PUERTO + 1 } }, appType: 'spa' });
 }
 
+/** Solo se atiende a la propia página: otra página abierta en el navegador no puede dar órdenes ni gastar. */
+function permitido(req) {
+  const { host, origin } = req.headers;
+  if (!ANFITRIONES.has(host)) return false;
+  if (origin && !ANFITRIONES.has(origin.replace(/^http:\/\//, ''))) return false;
+  if (req.method === 'GET' || req.method === 'HEAD') return true;
+  const sitio = req.headers['sec-fetch-site'];
+  return /^application\/json\b/i.test(req.headers['content-type'] || '') && (!sitio || sitio === 'same-origin');
+}
+
 const servidor = http.createServer(async (req, res) => {
   try {
-    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    // Solo peticiones de esta misma máquina y de esta misma página (evita que otro sitio dispare acciones).
-    const origen = req.headers.origin;
-    if (origen && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origen)) { res.writeHead(403); return res.end('Origen no permitido'); }
+    if (!permitido(req)) { res.writeHead(403); return res.end('No permitido'); }
+    const url = new URL(req.url, `http://${req.headers.host}`);
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     if (url.pathname.startsWith('/media/')) {
       const [, , id, ...resto] = url.pathname.split('/');
@@ -256,15 +323,24 @@ const servidor = http.createServer(async (req, res) => {
     if (vite) return vite.middlewares(req, res, () => { res.writeHead(404); res.end('No encontrado'); });
     const dist = path.join(RAIZ, 'dist');
     let archivo = path.normalize(path.join(dist, decodeURIComponent(url.pathname)));
-    if (!archivo.startsWith(dist)) { res.writeHead(400); return res.end(); }
+    if (archivo !== dist && !archivo.startsWith(dist + path.sep)) { res.writeHead(400); return res.end(); }
     if (!fs.existsSync(archivo) || fs.statSync(archivo).isDirectory()) archivo = path.join(dist, 'index.html');
     return servirArchivo(req, res, archivo);
   } catch (e) {
-    if (!res.headersSent) json(res, 500, { error: e.message });
+    if (!(e instanceof ErrorUsuario)) console.error(e);
+    if (!res.headersSent) json(res, e instanceof ErrorUsuario ? e.codigo : 500, { error: e.message });
     else res.end();
   }
 });
 
+// Si el servidor se cierra (o falla), también se detiene Claude: nunca queda trabajando sin control.
+process.on('exit', agente.cerrarTodo);
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK']) process.on(s, () => process.exit(0));
+
+servidor.on('error', (e) => {
+  console.error(e.code === 'EADDRINUSE' ? `\n  El puerto ${PUERTO} ya está en uso: lo más probable es que TAMO CREATOR ya esté abierto en http://localhost:${PUERTO}\n` : e);
+  process.exit(1);
+});
 servidor.listen(PUERTO, '127.0.0.1', () => {
   console.log(`\n  TAMO CREATOR listo en  http://localhost:${PUERTO}\n  (solo esta computadora; Ctrl+C para cerrar)\n`);
 });

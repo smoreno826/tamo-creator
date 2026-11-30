@@ -8,6 +8,8 @@ export const tc = (s, fps = 30) => {
   return `${String(m).padStart(2, '0')}:${String(seg).padStart(2, '0')}:${String(Math.min(f, fps - 1)).padStart(2, '0')}`;
 };
 const de = (lista, id) => lista.find((x) => x.id === id);
+const necesita = (p, que) => Boolean(de(TIPOS, p.tipo)?.necesita.includes(que));
+const limpia = (ruta) => String(ruta || '').trim().replace(/^"(.*)"$/, '$1'); // Windows copia las rutas entre comillas
 
 /** Storyboard inicial, armado con una plantilla local (no gasta uso de ninguna cuenta). */
 export function storyboardBase(p) {
@@ -51,11 +53,11 @@ ${p.textoPantalla?.trim() || '_Sin texto definido._'}
 ${p.referencias?.trim() || '_Sin referencias._'}
 
 ## Material del usuario
-${p.carpetaMaterial ? `Carpeta: \`${p.carpetaMaterial}\`` : '_No aplica o sin definir._'}
+${limpia(p.carpetaMaterial) ? `Carpeta: \`${limpia(p.carpetaMaterial)}\` (solo lectura)` : '_No aplica o sin definir._'}
 
 ## Audio
 - **Decisión:** ${audio?.titulo}
-${p.audio === 'carpeta' ? `- **Carpeta de sonidos:** \`${p.carpetaAudio || 'PENDIENTE: el usuario debe indicarla'}\`` : ''}
+${p.audio === 'carpeta' ? `- **Carpeta de sonidos:** ${limpia(p.carpetaAudio) ? `\`${limpia(p.carpetaAudio)}\` (solo lectura)` : 'el usuario no la indicó: el video va sin audio'}` : ''}
 ${p.audio === 'generado' ? '- El usuario fue avisado de que el audio generado suena genérico y repetitivo. Tratarlo como referencia.' : ''}
 
 ## Producción
@@ -69,18 +71,72 @@ ${filas.join('\n') || '| – | – | – | Sin escenas todavía | – |'}
 `;
 }
 
+/* ── reglas que valen igual para producir y para corregir ── */
+const PROPUESTA_EJEMPLO = `\`\`\`json
+{
+  "generaciones": [
+    {
+      "id": "toma-01",
+      "descripcion": "Playa al amanecer; la cámara avanza despacio",
+      "escena": 1,
+      "modelo": "nombre_tal_como_aparece_en_el_indice",
+      "parametros": { "prompt": "…", "aspect_ratio": "16:9" }
+    }
+  ]
+}
+\`\`\``;
+
+function reglas(p) {
+  const f = de(FORMATOS, p.formato);
+  const libre = p.plataforma === 'claude' && p.motor === 'libre';
+  const lienzo = { '16:9': ' --resolution landscape', '9:16': ' --resolution portrait', '1:1': ' --resolution square' }[p.formato] || '';
+  const sonidos = limpia(p.carpetaAudio), material = necesita(p, 'material') ? limpia(p.carpetaMaterial) : '';
+
+  const lista = [
+    'Trabaja solo dentro de esta carpeta y no guardes nada fuera de ella. Si ves un `CLAUDE.md` o `AGENTS.md` de la app TAMO CREATOR, ignóralo: es para desarrollar la app, no para este video.',
+    'El usuario ya aprobó el plan y quiere el archivo terminado. No abras previews, Studio ni otras apps, y no te detengas a esperar a que las vea, aunque una skill lo sugiera: revisa tú los cuadros y exporta el MP4.',
+    'No publiques ni subas nada, no uses renders en la nube y no envíes comentarios ni telemetría.',
+    libre
+      ? 'Elige tú la técnica (HTML/CSS, canvas, three.js o Hyperframes) y haz que el render se pueda repetir. Antes de empezar, explica en una línea qué elegiste y por qué.'
+      : `Usa **Hyperframes** (skills \`hyperframes\` y \`hyperframes-cli\`). Si no encuentras la skill, detente y dilo; no improvises otro motor. Ejecútalo siempre como \`npx hyperframes <comando>\`, no con \`npm run\`. Si la composición todavía no existe, créala con \`npx hyperframes init composicion --example blank${lienzo} --non-interactive --skip-skills\`. Comprueba que mida ${f?.w}×${f?.h} y expórtala con \`npx hyperframes render composicion -o exports/vNN.mp4 --fps ${p.fps} --quality delivery\`.`,
+  ];
+  if (p.tipo === '3d') lista.push('Es una pieza 3D: usa three.js (skills `threejs-*`). Cuida luces, materiales y movimiento de cámara; nada de cámara estática sin intención.');
+  lista.push(p.plataforma === 'codex'
+    ? 'Si un comando necesita permiso, pídelo y explica para qué en una frase.'
+    : `Para crear y exportar, usa solo estos programas: ${libre ? '`node`, `npm`, `npx`, ' : '`npx hyperframes`, '}\`ffmpeg\` y \`ffprobe\`. No gastes intentos en rodear lo que esté bloqueado: si te hace falta algo más, dilo al final.`);
+  lista.push('Si necesitas una decisión del usuario, termina tu turno con una pregunta clara. Su respuesta te llegará en esta misma conversación.');
+
+  if (material) lista.push(`Grabaciones del usuario: \`${material}\`. Esa carpeta es de **solo lectura**: no borres, muevas ni cambies nada ahí. Copia o convierte con FFmpeg a \`assets/material/\` solo lo que uses.`);
+  if (p.audio === 'carpeta' && sonidos) {
+    lista.push(`Audio: los sonidos del usuario están en \`${sonidos}\`. Esa carpeta es de **solo lectura**: no borres, muevas ni cambies nada ahí. Haz un inventario (nombre, duración con \`ffprobe\` y tipo: música, efecto o ambiente). Copia a \`assets/audio/\` solo lo que uses, con \`ffmpeg -i "original" -c copy "assets/audio/nombre.ext"\` (\`cp\` no funciona en esa carpeta). En \`REPORTE.md\`, explica qué pista va en cada escena, dónde cortarla y a qué volumen (música bajo la voz y efectos en los golpes de animación). No generes audio con IA.`);
+  } else if (p.audio === 'carpeta') lista.push('Audio: el usuario no indicó su carpeta de sonidos. Entrega el video sin audio y recuérdaselo en el reporte. No generes audio con IA.');
+  else if (p.audio === 'generado') lista.push('Audio: puedes generarlo con herramientas locales y gratuitas, pero aclara en tu reporte que es una pista de referencia. No lo presentes como sonido final.');
+  else lista.push('Audio: entrega el video sin audio.');
+
+  let texto = lista.map((l) => `- ${l}`).join('\n');
+  if (necesita(p, 'higgsfield')) {
+    texto += `
+
+## IA generativa (Higgsfield): tú propones y el usuario aprueba
+**No puedes generar ni gastar créditos.** No tienes acceso a la cuenta: no intentes usar la herramienta de Higgsfield ni otra forma de generar. El recorrido es:
+1. Elige los modelos en \`.tamo/modelos-ia/INDICE.md\` y lee \`.tamo/modelos-ia/<modelo>.txt\` solo de los que vayas a usar. Usa únicamente los parámetros que aparezcan ahí.
+2. Escribe \`GENERACIONES.json\` en esta carpeta con lo mínimo necesario. No pidas variantes "por si acaso": cada una cuesta.
+3. Termina tu turno con un resumen breve. El usuario verá en la app el costo que da Higgsfield y decidirá qué aprobar.
+4. Lo aprobado se descarga en \`assets/ia/\` y recibirás un aviso para continuar. Si necesitas otra ronda (por ejemplo, para animar una imagen que ya se generó), repite los pasos.
+
+${PROPUESTA_EJEMPLO}
+
+- \`id\`: solo minúsculas, números y guiones. Será el nombre del archivo.
+- Para usar un archivo como referencia, escribe su ruta en el parámetro de medios que indique el modelo (\`image\`, \`video\`, \`start-image\`, \`image-references\`…). Debe estar en esta carpeta${material ? ' o en las grabaciones del usuario' : ''}. Se sube a la cuenta de Higgsfield del usuario cuando consulta el costo.`;
+  }
+  return texto;
+}
+
+const ENTREGA = `- Guarda el video en \`exports/\` con el siguiente número libre (\`v01.mp4\`, \`v02.mp4\`…). Nunca sobrescribas una versión anterior.
+- Antes de exportar todo, saca un cuadro por escena y revísalo tú: texto dentro de los márgenes seguros, nada cortado y contraste legible.`;
+
 export function promptMd(p) {
   const tipo = de(TIPOS, p.tipo), formato = de(FORMATOS, p.formato);
-  const usaIA = tipo?.necesita.includes('higgsfield');
-  const motor = p.motor === 'hyperframes'
-    ? 'Usa **Hyperframes** (skill `hyperframes` y `hyperframes-cli`): una composición HTML por escena y render determinista a MP4. Si la skill no está instalada, detente y dilo; no improvises otro motor.'
-    : 'Elige tú la técnica (HTML/CSS, canvas o three.js) y arma un render reproducible a MP4. Explica en una línea qué elegiste y por qué antes de empezar.';
-  const tres = p.tipo === '3d' ? '\n- Es una pieza 3D: usa three.js (skills `threejs-*`). Cuida luces, materiales y movimiento de cámara; nada de cámara estática sin intención.' : '';
-  const audio = p.audio === 'carpeta'
-    ? `- Audio: haz un inventario de \`${p.carpetaAudio || '<carpeta de sonidos del usuario>'}\` (nombre, duración, tipo: música / efecto / ambiente). Propón qué pista usar en cada escena, dónde cortarla y niveles de mezcla (música bajo la voz, efectos en los golpes de animación). No generes audio con IA.`
-    : p.audio === 'generado'
-      ? '- Audio: puedes generarlo, pero avisa en tu reporte que es una pista de referencia. No lo presentes como sonido final.'
-      : '- Audio: entrega el video sin audio.';
   return `Eres director de motion graphics y editor. Trabaja en esta carpeta de proyecto.
 
 Lee primero \`BRIEF.md\` completo. Es la fuente de verdad: respeta el orden, los tiempos y el texto del storyboard.
@@ -88,52 +144,70 @@ Lee primero \`BRIEF.md\` completo. Es la fuente de verdad: respeta el orden, los
 ## Encargo
 Produce el video descrito en el brief: ${tipo?.titulo}, ${formato?.w}×${formato?.h}, ${p.fps} fps, ${p.duracion} s.
 
-## Reglas
-- ${motor}${tres}
-${usaIA ? '- IA generativa: usa la CLI `higgsfield` con la sesión del usuario. ANTES de cada generación corre `higgsfield generate cost …`, muestra los créditos que costará y espera su confirmación. Nunca generes sin ese visto bueno.\n' : ''}${audio}
-- Deja el resultado en \`exports/\` con nombre \`v01.mp4\` (y sube el número en cada versión: v02, v03…). No sobrescribas versiones anteriores.
-- Antes de renderizar todo, renderiza un cuadro por escena y revísalo tú: texto dentro de márgenes seguros, nada cortado, contraste legible.
-- Si algo del brief no se puede hacer con código, dilo y propón una alternativa; no lo sustituyas en silencio.
+## Entrega
+${ENTREGA}
+- Si algo del brief no se puede hacer, dilo y propón una alternativa; no lo sustituyas en silencio.
 - Al terminar, escribe en \`REPORTE.md\`: qué hiciste, qué quedó distinto al brief y por qué, y qué revisarías primero.
-${ajustesTexto(p)}`;
+
+## Reglas
+${reglas(p)}
+`;
 }
 
 /** Instrucciones que salen de los parámetros de corrección (los controles que define jriesgo). */
-export function ajustesTexto(p, grupos = p._grupos || []) {
+export function ajustesTexto(ajustes = {}, grupos = []) {
   const lineas = [];
   for (const g of grupos) for (const c of g.controles || []) {
-    const v = p.ajustes?.[`${g.id}.${c.id}`];
+    const v = ajustes[`${g.id}.${c.id}`];
     if (v == null || v === c.base) continue;
     const valor = c.tipo === 'rango' ? `${v > 0 && c.min < 0 ? '+' : ''}${v}` : v;
-    lineas.push(`- ${(c.instruccion || `${c.titulo}: {valor}`).replace('{valor}', valor)}`);
+    lineas.push(`- ${(c.instruccion || `${c.titulo}: {valor}`).replace('{valor}', () => valor)}`);
   }
-  return lineas.length ? `\n## Ajustes globales pedidos por el usuario\n${lineas.join('\n')}\n` : '';
+  return lineas;
 }
 
 const FORMA = { lapiz: 'trazo libre', circulo: 'círculo', flecha: 'flecha' };
 
-export function correccionesMd(p, video) {
-  const lista = [...(p.correcciones || [])].sort((a, b) => a.t - b.t);
+/** Correcciones de UNA versión del video. `revision` = { correcciones, ajustes } de esa versión. */
+export function correccionesMd(p, { nombre, local = false, revision, grupos = [] }) {
+  const lista = [...revision.correcciones].sort((a, b) => a.t - b.t);
   const items = lista.map((c, i) => {
     const b = c.caja;
     const zona = b ? `zona marcada con ${FORMA[c.forma] || 'trazo'}: del ${Math.round(b.x * 100)} % al ${Math.round((b.x + b.w) * 100)} % del ancho y del ${Math.round(b.y * 100)} % al ${Math.round((b.y + b.h) * 100)} % del alto` : 'cuadro completo';
     return `### ${i + 1}. ${tc(c.t, p.fps)} (segundo ${c.t.toFixed(2)}${c.dur ? `, aplica durante ${c.dur} s` : ''})
 - **Dónde:** ${zona}
-- **Corrección:** ${c.texto?.trim() || '_(sin texto: pregunta al usuario antes de tocar esto)_'}
-- **Captura:** \`correcciones/${c.imagen || `c${String(i + 1).padStart(2, '0')}.png`}\` (el trazo verde marca la zona)`;
+- **Corrección:** ${c.texto?.trim() || '_(sin texto: pregunta al usuario antes de tocar esto)_'}${c.imagen ? `\n- **Captura:** \`correcciones/${c.imagen}\` (el trazo verde marca la zona)` : ''}`;
   });
-  return `# Correcciones · ${p.nombre || 'video'}
+  const ajustes = ajustesTexto(revision.ajustes, grupos);
+  return `# Correcciones de ${nombre} · ${p.nombre || 'video'}
 
-Versión revisada: \`${video || 'sin indicar'}\`
+Versión revisada: ${local ? `\`${nombre}\` (el usuario lo abrió desde su computadora; puede no estar en esta carpeta)` : `\`exports/${nombre}\``}
 
-Aplica SOLO lo que se pide aquí. Lo que no aparece en esta lista está aprobado: no lo cambies.
-Abre cada captura para ver exactamente qué marcó el usuario. Entrega una versión nueva en \`exports/\` sin sobrescribir la anterior.
+Lee también \`BRIEF.md\`. Aplica SOLO lo que se pide aquí, a partir de la versión revisada. Lo demás está aprobado: no lo cambies.
+Abre cada captura para ver exactamente qué marcó el usuario.
 
+## Qué corregir
 ${items.join('\n\n') || '_Sin correcciones puntuales._'}
-${ajustesTexto(p)}`;
+${ajustes.length ? `\n## Ajustes globales\nAplícalos una sola vez, con respecto a la versión revisada.\n${ajustes.join('\n')}\n` : ''}
+## Entrega
+${ENTREGA}
+- Al terminar, agrega a \`REPORTE.md\` qué cambiaste y, si no pudiste hacer algo, por qué.
+
+## Reglas
+${reglas(p)}
+`;
 }
 
+/**
+ * Comando para trabajar desde la terminal. Es el mismo en PowerShell, Mac y Linux.
+ * El agente abre el archivo por su cuenta: si se lo pasáramos desde PowerShell, los acentos llegarían dañados.
+ * Se abre una conversación normal para que el usuario pueda responder y aprobar permisos.
+ */
 export function comando(p, archivo = 'PROMPT.md') {
-  if (p.plataforma === 'codex') return `codex exec "Lee ${archivo} y sigue sus instrucciones al pie de la letra."`;
-  return `Get-Content ${archivo} | claude -p --model ${p.modelo} --effort ${p.esfuerzo} --permission-mode acceptEdits`;
+  const orden = `"Lee ${archivo} y sigue sus instrucciones al pie de la letra."`; // sin acentos a propósito
+  if (p.plataforma === 'codex') {
+    const sinCreditos = necesita(p, 'higgsfield') ? ' -c shell_environment_policy.set.HIGGSFIELD_CREDENTIALS_PATH=sin-sesion' : '';
+    return `codex --sandbox workspace-write --ask-for-approval on-request -c model_reasoning_effort=${p.esfuerzo}${sinCreditos} ${orden}`;
+  }
+  return `claude --model ${p.modelo} --effort ${p.esfuerzo} --permission-mode acceptEdits --settings .tamo/permisos.json ${orden}`;
 }

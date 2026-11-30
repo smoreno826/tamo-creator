@@ -1,8 +1,9 @@
-import { esc, ir, avisar, copiar, api } from '../main.js';
-import { ESTILOS, FORMATOS, PLATAFORMAS, ESFUERZOS } from '../data/opciones.js';
+import { esc, ir, avisar } from '../main.js';
+import { ESTILOS, FORMATOS } from '../data/opciones.js';
 import { estimar, fmtPct, fmtK } from '../lib/estimador.js';
-import { briefMd, promptMd, comando, tc, storyboardBase } from '../lib/brief.js';
+import { briefMd, promptMd, tc, storyboardBase } from '../lib/brief.js';
 import { dibujarEstilo } from '../previews/previews.js';
+import { htmlProduccion, montarProduccion } from './produccion.js';
 
 const total = (p) => p.escenas.reduce((s, e) => s + (Number(e.duracion) || 0), 0);
 
@@ -28,7 +29,6 @@ export function render(app) {
   if (!p.tipo || !p.estilo) return `<section class="bloque"><h1>Preview</h1><p class="intro">Primero responde el asistente para tener algo que previsualizar.</p><button class="btn" id="ir-nuevo">Ir al asistente</button></section>`;
   if (!p.escenas?.length) p.escenas = storyboardBase(p);
   const f = FORMATOS.find((x) => x.id === p.formato);
-  const plat = PLATAFORMAS[p.plataforma];
   return `
   <section class="bloque sb">
     <div class="cinta" role="note"><strong>PREVIEW</strong> Esto no es tu video final. Es un storyboard interactivo para decidir orden, tiempos y texto <b>antes</b> de gastar uso de tu cuenta. El movimiento real lo produce tu agente.</div>
@@ -56,17 +56,7 @@ export function render(app) {
     <p class="sobre mono">Cuando el storyboard te convenza</p>
     <h2>Producir el video</h2>
     <div class="dos dos--ancha">
-      <div>
-        <p>Se usará <b>${esc(plat.titulo)}</b> con <b>${esc(plat.modelos.find((m) => m.id === p.modelo)?.titulo)}</b> a esfuerzo <b>${ESFUERZOS.find((e) => e.id === p.esfuerzo)?.titulo.toLowerCase()}</b>. <button class="enlace" id="cambiar-motor">Cambiar</button></p>
-        <p class="tenue">Opción A, tú lo corres: abre una terminal en la carpeta del proyecto y pega este comando. Ves todo lo que hace el agente.</p>
-        <div class="cmd"><code id="sb-carpeta">${esc(p.carpeta ? `cd "${p.carpeta}"` : 'Guarda el storyboard para crear la carpeta')}</code><button class="btn btn--mini btn--linea" data-copiar-de="sb-carpeta">Copiar</button></div>
-        <div class="cmd"><code id="sb-cmd">${esc(comando(p))}</code><button class="btn btn--mini btn--linea" data-copiar-de="sb-cmd">Copiar</button></div>
-        ${p.plataforma === 'claude' ? `
-        <p class="tenue">Opción B, desde aquí: TAMO CREATOR lanza Claude Code por ti con tu sesión. Puede editar archivos solo dentro de la carpeta del proyecto.</p>
-        <label class="check"><input type="checkbox" id="sb-ok" /> <span>Entiendo que esto consume uso de <b>mi</b> cuenta de Claude (ver estimado).</span></label>
-        <div class="fila"><button class="btn" id="sb-lanzar" disabled>Producir ahora</button><button class="btn btn--linea" id="sb-detener" hidden>Detener</button></div>` : '<p class="tenue">Con Codex, por ahora, el lanzamiento es manual con el comando de arriba.</p>'}
-        <pre class="bitacora" id="sb-log" hidden></pre>
-      </div>
+      <div id="sb-produccion">${htmlProduccion(app)}</div>
       <aside class="estimado" id="sb-estimado"></aside>
     </div>
     <p class="tenue">Cuando el agente termine, el video aparece en <code>exports/</code> y lo revisas en <a class="enlace" href="#/revision">Revisión</a>.</p>
@@ -107,7 +97,7 @@ export function montar(el, app) {
     g.fillText(`${String(i + 1).padStart(2, '0')} · ${(e.papel || '').toUpperCase()}`, 28, H - 62);
     g.fillStyle = '#fff8ef'; g.font = '600 26px Poppins, sans-serif';
     g.fillText((e.texto || e.descripcion || '').slice(0, 58), 28, H - 28);
-    const alfa = Math.min(1, local / 0.25, (d - local) / 0.25); // corte suave entre escenas
+    const alfa = Math.min(1, i ? local / 0.25 : 1, (d - local) / 0.25); // corte suave entre escenas; la primera no empieza en negro
     if (alfa < 1) { g.fillStyle = `rgba(27,29,26,${1 - Math.max(0, alfa)})`; g.fillRect(0, 0, W, H); }
     el.querySelector('#sb-tc').textContent = tc(t, p.fps);
     const cab = el.querySelector('#sb-cabezal'); if (cab) cab.style.left = `${(t / T) * 100}%`;
@@ -139,40 +129,21 @@ export function montar(el, app) {
   });
   el.querySelector('#sb-agregar').addEventListener('click', () => { p.escenas.splice(Math.max(1, p.escenas.length - 1), 0, { papel: 'Nueva escena', duracion: 3, descripcion: '', texto: '' }); relistar(); });
 
-  const guardar = async () => {
-    await app.guardar({ 'BRIEF.md': briefMd(p), 'PROMPT.md': promptMd(p) });
-    el.querySelector('#sb-carpeta').textContent = `cd "${p.carpeta}"`;
-  };
-  el.querySelector('#sb-guardar').addEventListener('click', async () => { try { await guardar(); avisar('Storyboard guardado en BRIEF.md.'); } catch (e) { avisar(e.message, true); } });
-  el.querySelectorAll('[data-copiar-de]').forEach((b) => b.addEventListener('click', () => copiar(el.querySelector(`#${b.dataset.copiarDe}`).textContent)));
-  el.querySelector('#cambiar-motor').addEventListener('click', () => { app.paso = 5; ir('nuevo'); });
+  const guardar = () => app.guardar({ 'BRIEF.md': briefMd(p), 'PROMPT.md': promptMd(p) });
+  const panel = montarProduccion(el.querySelector('#sb-produccion'), app, { guardar });
+  el.querySelector('#sb-guardar').addEventListener('click', async () => {
+    try { await guardar(); await panel.actualizar(); avisar('Storyboard guardado en BRIEF.md.'); } catch (e) { avisar(e.message, true); }
+  });
 
   function pintarEstimado() {
     const e = estimar(p, app.calibracion);
     el.querySelector('#sb-estimado').innerHTML = `<p class="sobre mono">Estimado honesto</p>
-      <div class="estimado__nivel estimado__nivel--${e.nivel}"><strong>${e.pct == null ? 'Pago por uso' : `≈ ${fmtPct(e.pct)}`}</strong><span>${e.pct == null ? '' : `de una ventana de 5 h (${esc(e.plan.titulo)}), con ${p.rondas} rondas de corrección`}</span></div>
+      <div class="estimado__nivel estimado__nivel--${e.nivel}"><strong>${e.pct == null ? 'Pago por uso' : `≈ ${fmtPct(e.pct)}`}</strong><span>${e.pct == null ? '' : `de una ventana de 5 h (${esc(e.plan.titulo)}), con ${p.rondas} ${p.rondas === 1 ? 'ronda' : 'rondas'} de corrección`}</span></div>
       ${e.pctPrimera == null ? '' : `<p class="mono tenue">Solo la primera pasada: ≈ ${fmtPct(e.pctPrimera)} · ${fmtK(e.tokens.primera)} tokens</p>`}
       <p>${e.texto}</p>${e.avisos.map((a) => `<p class="ojo">${esc(a)}</p>`).join('')}
       <p class="tenue">Estimación propia, no dato oficial. Se afina en el paso «Cuenta, modelo y costo».</p>`;
   }
 
-  /* lanzar desde la app */
-  const ok = el.querySelector('#sb-ok'), lanzar = el.querySelector('#sb-lanzar'), detener = el.querySelector('#sb-detener'), log = el.querySelector('#sb-log');
-  ok?.addEventListener('change', () => { lanzar.disabled = !ok.checked; });
-  lanzar?.addEventListener('click', async () => {
-    try {
-      await guardar();
-      lanzar.disabled = true; detener.hidden = false; log.hidden = false; log.textContent = '';
-      const r = await fetch('/api/ejecutar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, archivo: 'PROMPT.md', modelo: p.modelo, esfuerzo: p.esfuerzo, confirmado: true }) });
-      if (!r.ok) throw new Error((await r.json()).error);
-      const lector = r.body.getReader(); const dec = new TextDecoder();
-      for (;;) { const { done, value } = await lector.read(); if (done) break; log.textContent += dec.decode(value, { stream: true }); log.scrollTop = log.scrollHeight; }
-      avisar('El agente terminó. Revisa el resultado en Revisión.');
-    } catch (e) { avisar(e.message, true); }
-    detener.hidden = true; ok.checked = false;
-  });
-  detener?.addEventListener('click', () => api('/api/detener', {}).then(() => avisar('Generación detenida.')));
-
   pintarPista(); pintarEstimado(); requestAnimationFrame((ms) => { ultimo = ms; cuadro(ms); });
-  return () => { vivo = false; };
+  return () => { vivo = false; panel.desmontar(); };
 }

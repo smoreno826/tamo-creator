@@ -1,10 +1,11 @@
 # Skills
 
-Las skills son instrucciones empaquetadas que Claude Code (y Codex) cargan para tareas concretas: Hyperframes, three.js, diseño de interfaz, etc.
+Las skills son instrucciones empaquetadas que Claude Code y Codex cargan para tareas concretas: Hyperframes, three.js, diseño de interfaz, etc.
 
 | Carpeta | Qué contiene | ¿En GitHub? |
 | --- | --- | --- |
 | `vendor/` | Skills con licencia abierta (MIT, Apache) | Sí |
+| `licencias/` | Licencias de repositorios que no las incluyen dentro de cada skill | Sí |
 | `local/` | **Todas** las skills instaladas en tu computadora | No (`.gitignore`) |
 | `MANIFEST.md` | La lista completa con licencia y origen | Sí |
 
@@ -15,11 +16,11 @@ Quien clone el proyecto instala esas skills con su propia licencia o cuenta.
 
 ## Comandos
 ```
-npm run skills                                   # vuelve a copiar desde tu equipo y regenera MANIFEST.md
-scripts\instalar.ps1 -Skills                     # instala las de vendor/ en tu Claude Code (no sobrescribe)
+npm run instalar-skills    # instala las de vendor/ para Claude Code y Codex (no toca las que ya tengas)
+npm run skills             # actualiza local/, vendor/ y MANIFEST.md con las de tu equipo (no borra otras de vendor/)
 ```
 
 ## Las que usa TAMO CREATOR
-- `hyperframes`, `hyperframes-cli`: motor de motion graphics. No declaran licencia, así que están solo en `local/`; cada quien las instala desde su fuente oficial.
+- `hyperframes`, `hyperframes-cli`, `hyperframes-registry` y `media-use`: motor de motion graphics. Incluidas en `vendor/`. Son idénticas a las de la versión 0.9.9 de [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes/tree/v0.9.9) (Apache 2.0, © 2026 HeyGen, Inc.). Lo único que se agregó fue el archivo `LICENSE`.
 - `threejs-*`: para los videos 3D. Incluidas en `vendor/`.
-- `higgsfield-generate`: IA generativa. Solo en `local/`; cada quien la instala desde Higgsfield.
+- Para la IA generativa no hace falta otra skill: la app le prepara al agente el catálogo de modelos, y el usuario aprueba cada gasto.

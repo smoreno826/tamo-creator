@@ -15,6 +15,9 @@ export function render(app) {
   if (!c) return '<section class="bloque"><h1>Conexiones</h1><p class="tenue">Revisando qué tienes instalado…</p></section>';
   const h = c.herramientas || {};
   const cuenta = h.higgsfield?.cuenta;
+  const hy = h.hyperframes || {};
+  // Además del programa, cada agente necesita la skill que le explica cómo usarlo.
+  const faltaSkill = (h.claude?.ok && !hy.skillClaude) || (h.codex?.ok && !hy.skillCodex) || (!hy.skillClaude && !hy.skillCodex);
   return `
   <section class="bloque">
     <p class="sobre mono">Tus cuentas</p>
@@ -49,9 +52,9 @@ export function render(app) {
     <h2 class="sub">Motores de render</h2>
     <div class="conexiones">
       ${tarjeta({
-        titulo: 'Hyperframes', ok: h.hyperframes?.ok, estado: h.hyperframes?.ok ? esc(h.hyperframes.detalle) : 'No instalado',
-        cuerpo: 'Convierte composiciones HTML en video, siempre igual. Obligatorio con Codex, opcional con Claude.',
-        pasos: ['npm install -g hyperframes'],
+        titulo: 'Hyperframes', ok: hy.ok && !faltaSkill, estado: !hy.ok ? 'No instalado' : faltaSkill ? 'Falta la skill' : esc(hy.detalle),
+        cuerpo: 'Convierte composiciones HTML en video, siempre igual. Se instala con la app, pero cada agente también necesita su skill. Es obligatorio con Codex y opcional con Claude. Si falta algo, corre estos comandos en la carpeta de la app:',
+        pasos: [...(hy.ok ? [] : ['npm install']), ...(faltaSkill ? ['npm run instalar-skills'] : [])],
       })}
       ${tarjeta({
         titulo: 'FFmpeg', ok: h.ffmpeg?.ok, estado: h.ffmpeg?.ok ? esc(h.ffmpeg.detalle) : 'No instalado',

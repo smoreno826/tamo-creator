@@ -3,7 +3,7 @@
 Generado con `npm run skills`. No lo edites a mano.
 
 - **105** skills encontradas en esta computadora, todas copiadas a `skills/local/` (carpeta que no se sube a GitHub).
-- **23** tienen licencia abierta y también están en `skills/vendor/`, que sí forma parte del repositorio.
+- **27** tienen licencia abierta y también están en `skills/vendor/`, que sí forma parte del repositorio.
 
 Las que dicen "solo copia local" no se publican porque su licencia no lo permite o no declara permiso de redistribución.
 Quien clone el repositorio debe instalarlas con su propia licencia.
@@ -54,9 +54,9 @@ Quien clone el repositorio debe instalarlas con su propia licencia.
 | `hou-thrusters` | sin archivo de licencia | No, solo copia local | ~/.claude/skills |
 | `hou-vex` | MIT | Sí, en `skills/vendor/` | ~/.claude/skills |
 | `houdini-copernicus-textures` | sin archivo de licencia | No, solo copia local | ~/.claude/skills |
-| `hyperframes` | sin archivo de licencia | No, solo copia local | ~/.claude/skills |
-| `hyperframes-cli` | sin archivo de licencia | No, solo copia local | ~/.claude/skills |
-| `hyperframes-registry` | sin archivo de licencia | No, solo copia local | ~/.claude/skills |
+| `hyperframes` | Apache-2.0 | Sí, en `skills/vendor/` | heygen-com/hyperframes v0.9.9 |
+| `hyperframes-cli` | Apache-2.0 | Sí, en `skills/vendor/` | heygen-com/hyperframes v0.9.9 |
+| `hyperframes-registry` | Apache-2.0 | Sí, en `skills/vendor/` | heygen-com/hyperframes v0.9.9 |
 | `image-to-code` | sin archivo de licencia | No, solo copia local | ~/.claude/skills |
 | `imagegen-frontend-mobile` | sin archivo de licencia | No, solo copia local | ~/.claude/skills |
 | `imagegen-frontend-web` | sin archivo de licencia | No, solo copia local | ~/.claude/skills |
@@ -68,7 +68,7 @@ Quien clone el repositorio debe instalarlas con su propia licencia.
 | `improve-codebase-architecture` | sin archivo de licencia | No, solo copia local | ~/.agents/skills |
 | `industrial-brutalist-ui` | sin archivo de licencia | No, solo copia local | ~/.claude/skills |
 | `los-parados-reels` | sin archivo de licencia | No, solo copia local | ~/.claude/skills/synced |
-| `media-use` | sin archivo de licencia | No, solo copia local | ~/.claude/skills |
+| `media-use` | Apache-2.0 | Sí, en `skills/vendor/` | heygen-com/hyperframes v0.9.9 |
 | `minimalist-ui` | sin archivo de licencia | No, solo copia local | ~/.claude/skills |
 | `morning` | sin archivo de licencia | No, solo copia local | ~/.claude/skills/synced |
 | `motion-video-director` | comercial / todos los derechos reservados | No, solo copia local | ~/.claude/skills/synced |

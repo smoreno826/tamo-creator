@@ -1,7 +1,8 @@
 // Copia las skills instaladas en esta computadora a la carpeta del proyecto.
 //
 //   skills/local/   TODAS las skills (no se sube a GitHub: está en .gitignore).
-//   skills/vendor/  Solo las que traen una licencia que permite redistribuir (MIT, Apache, BSD, ISC).
+//   skills/vendor/  Solo las que tienen una licencia que permite redistribuir (MIT, Apache, BSD, ISC).
+//                   Se actualizan las que tengas; las demás NO se borran (pueden ser de tu compañero).
 //   skills/MANIFEST.md  La lista completa, con licencia y de dónde sale cada una.
 //
 // Por qué dos carpetas: el repositorio es público. Varias skills son de pago o privadas y su licencia
@@ -20,12 +21,23 @@ const ORIGENES = [
   { dir: path.join(os.homedir(), '.claude', 'skills'), nombre: '~/.claude/skills' },
   { dir: path.join(os.homedir(), '.agents', 'skills'), nombre: '~/.agents/skills' },
 ];
+// Repositorios con licencia abierta comprobada, aunque sus skills no traigan el archivo dentro.
+// El texto de la licencia se guarda en skills/licencias/ y se copia junto a cada skill.
+const REPOS_ABIERTOS = { 'heygen-com/hyperframes': { tipo: 'Apache-2.0', archivo: 'heygen-com-hyperframes.txt' } };
+/** De qué repositorio vino cada skill, según el registro del instalador de skills. */
+const REGISTRO = (() => { try { return JSON.parse(fs.readFileSync(path.join(os.homedir(), '.agents', '.skill-lock.json'), 'utf8')).skills || {}; } catch { return {}; } })();
 const ABIERTAS = /MIT License|Apache License|BSD \d-Clause|ISC License|Permission is hereby granted, free of charge/i;
 const CERRADAS = /All rights reserved|Commercial|Single-User|Proprietary|may not (share|redistribute|publish)/i;
 
 function esSkill(dir) { try { return fs.existsSync(path.join(dir, 'SKILL.md')); } catch { return false; } }
 
-function licenciaDe(dir) {
+function licenciaDe(dir, nombre) {
+  const propia = licenciaPropia(dir);
+  const deDonde = REGISTRO[nombre], repo = REPOS_ABIERTOS[deDonde?.source];
+  if (propia.tipo !== 'sin archivo de licencia' || !repo) return propia;
+  return { tipo: repo.tipo, abierta: true, archivo: repo.archivo, repo: `${deDonde.source}${deDonde.ref ? ` ${deDonde.ref}` : ''}` };
+}
+function licenciaPropia(dir) {
   let archivos = []; try { archivos = fs.readdirSync(dir); } catch { return { tipo: 'sin archivo de licencia', abierta: false }; }
   const lic = archivos.find((a) => /^licen[sc]e(\.|$)/i.test(a));
   if (lic) {
@@ -63,16 +75,22 @@ for (const o of ORIGENES) for (const s of listar(o)) if (!vistas.has(s.nombre)) 
 const skills = [...vistas.values()].sort((a, b) => a.nombre.localeCompare(b.nombre));
 if (!skills.length) { console.log('No se encontraron skills instaladas en', ORIGENES.map((o) => o.nombre).join(' ni en ')); process.exit(0); }
 
-for (const sub of ['local', 'vendor']) fs.rmSync(path.join(DESTINO, sub), { recursive: true, force: true });
+fs.rmSync(path.join(DESTINO, 'local'), { recursive: true, force: true });
 const copiar = (de, a) => fs.cpSync(de, a, { recursive: true, dereference: true, filter: (f) => !/[\\/](node_modules|\.git|__pycache__)([\\/]|$)/.test(f) });
 
 const filas = []; let publicadas = 0;
 for (const s of skills) {
-  const lic = licenciaDe(s.ruta);
+  const lic = licenciaDe(s.ruta, s.nombre);
   try {
     copiar(s.ruta, path.join(DESTINO, 'local', s.nombre));
-    if (lic.abierta) { copiar(s.ruta, path.join(DESTINO, 'vendor', s.nombre)); publicadas++; }
-    filas.push(`| \`${s.nombre}\` | ${lic.tipo} | ${lic.abierta ? 'Sí, en `skills/vendor/`' : 'No, solo copia local'} | ${s.origen} |`);
+    if (lic.abierta) {
+      const final = path.join(DESTINO, 'vendor', s.nombre);
+      fs.rmSync(final, { recursive: true, force: true });
+      copiar(s.ruta, final);
+      if (lic.archivo) fs.copyFileSync(path.join(DESTINO, 'licencias', lic.archivo), path.join(final, 'LICENSE'));
+      publicadas++;
+    }
+    filas.push(`| \`${s.nombre}\` | ${lic.tipo} | ${lic.abierta ? 'Sí, en `skills/vendor/`' : 'No, solo copia local'} | ${lic.repo || s.origen} |`);
   } catch (e) { filas.push(`| \`${s.nombre}\` | — | Error al copiar: ${e.message.slice(0, 60)} | ${s.origen} |`); }
 }
 
