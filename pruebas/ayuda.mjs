@@ -19,9 +19,16 @@ export async function hasta(fn, ms = 15000) {
 const CLAUDE = `
 import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
 const lab = process.env.TAMO_LAB, args = process.argv.slice(2);
+let modo = {}; try { modo = JSON.parse(fs.readFileSync(path.join(lab, 'modo.json'), 'utf8')); } catch {}
+if (args[0] === '--version') { console.log('0.0.0 (falso)'); process.exit(); }
+if (args[0] === 'auth') {
+  if (modo.authRara) { console.log('no es JSON'); process.exit(); }
+  console.log(JSON.stringify({ loggedIn: !modo.sinSesion, authMethod: modo.metodo || 'claude.ai', email: 'privado@ejemplo.test' }));
+  process.exit(modo.sinSesion ? 1 : 0);
+}
 const partes = []; for await (const p of process.stdin) partes.push(p);
 const prompt = Buffer.concat(partes).toString('utf8');
-fs.appendFileSync(path.join(lab, 'claude.jsonl'), JSON.stringify({ args, prompt, cwd: process.cwd(), anidado: process.env.CLAUDECODE ?? null }) + '\\n');
+fs.appendFileSync(path.join(lab, 'claude.jsonl'), JSON.stringify({ args, prompt, cwd: process.cwd(), heredadas: Object.keys(process.env).filter((k) => /^(CLAUDE|ANTHROPIC)/i.test(k)) }) + '\\n');
 const di = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 const valor = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : null);
 di({ type: 'system', subtype: 'init', session_id: valor('--session-id') || valor('--resume'), model: 'modelo-falso', apiKeySource: 'none' });
@@ -65,7 +72,9 @@ export function crearLaboratorio() {
   }
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^(path|home|userprofile|claude_config_dir|codex_home)$|^(anthropic|claude|higgsfield)_/i.test(k)) delete env[k];
-  Object.assign(env, { PATH: bin, HOME: casa, USERPROFILE: casa, TAMO_LAB: lab, TAMO_PROYECTOS: proyectos, CLAUDECODE: '1' });
+  Object.assign(env, { PATH: bin, HOME: casa, USERPROFILE: casa, TAMO_LAB: lab, TAMO_PROYECTOS: proyectos });
+  // Como si la app se hubiera abierto desde otra sesión de Claude: nada de esto debe llegar a la producción.
+  Object.assign(env, { CLAUDECODE: '1', CLAUDE_EFFORT: 'max', CLAUDE_CODE_SIMPLE: '1', ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', ANTHROPIC_API_KEY: 'llave-de-otra-sesion' });
 
   const leer = (archivo) => { try { return fs.readFileSync(path.join(lab, archivo), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { return []; } };
   return {

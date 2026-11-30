@@ -28,12 +28,13 @@ export function render(app) {
     <h2 class="sub">Agente (necesitas al menos uno)</h2>
     <div class="conexiones">
       ${tarjeta({
-        titulo: 'Claude Code', ok: h.claude?.ok, estado: h.claude?.ok ? esc(h.claude.detalle) : 'No instalado',
-        cuerpo: 'Puede animar por su cuenta o usar Hyperframes. Usa tu suscripción Pro o Max, o tu llave de API.',
-        pasos: ['npm install -g @anthropic-ai/claude-code', 'claude'],
+        titulo: 'Claude Code', ok: h.claude?.ok && h.claude.sesion !== false,
+        estado: !h.claude?.ok ? 'No instalado' : h.claude.sesion === false ? 'Instalado, sin sesión' : `${esc(h.claude.detalle)} · ${h.claude.sesion ? 'sesión activa' : 'sesión sin comprobar'}`,
+        cuerpo: 'Puede animar por su cuenta o usar Hyperframes. Usa tu suscripción o tu llave de API. Necesita su propia sesión, aunque ya hayas entrado en la app de Claude.',
+        pasos: [...(h.claude?.ok ? [] : ['npm install -g @anthropic-ai/claude-code']), 'claude auth login'],
       })}
       ${tarjeta({
-        titulo: 'Codex', ok: h.codex?.ok, estado: h.codex?.ok ? esc(h.codex.detalle) : 'No instalado',
+        titulo: 'Codex', ok: h.codex?.ok, estado: h.codex?.ok ? `${esc(h.codex.detalle)} · sesión sin comprobar` : 'No instalado',
         cuerpo: 'Con Codex los motion graphics se hacen siempre con Hyperframes. Usa tu plan de ChatGPT o tu llave de API.',
         pasos: ['npm install -g @openai/codex', 'codex'],
       })}

@@ -69,7 +69,7 @@ if ($Todo) {
 }
 
 Write-Host "`nSiguiente paso, inicia sesión con TUS cuentas (solo la primera vez):" -ForegroundColor Cyan
-Write-Host "    claude                  (y dentro: /login)"
+Write-Host "    claude auth login       (hace falta aunque ya uses la app de Claude)"
 Write-Host "    codex                   (si usas Codex)"
 Write-Host "    higgsfield auth login   (si usas IA generativa)"
 Write-Host "`nPara abrir la app:" -ForegroundColor Cyan

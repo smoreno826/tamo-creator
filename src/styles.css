@@ -82,6 +82,7 @@ small { display: block; font-size: 0.8125rem; margin-top: 0.5em; }
 .pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 9px; border: 1px solid var(--line); font: 500 0.6875rem/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
 .pill i { width: 7px; height: 7px; background: var(--carbon-4); }
 .pill--ok { color: var(--text); } .pill--ok i { background: var(--verde); }
+.pill--medio { color: var(--text); } .pill--medio i { background: var(--amber); }
 @media (max-width: 860px) { .nav__estado { display: none; } .nav__brand span { display: none; } }
 
 /* ── estructura ── */

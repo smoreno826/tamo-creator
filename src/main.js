@@ -130,7 +130,11 @@ export const ir = (ruta) => { if (location.hash === `#/${ruta}`) pintar(); else 
 function pintarNav() {
   const actual = (location.hash.replace('#/', '') || 'inicio').split('?')[0];
   const h = app.conexiones?.herramientas || {};
-  const punto = (ok, n) => `<span class="pill ${ok ? 'pill--ok' : ''}" title="${ok ? 'Conectado' : 'Sin conectar'}"><i></i>${n}</span>`;
+  // Verde = sesión comprobada. Ámbar = instalado, pero sin poder comprobar la sesión.
+  const punto = (instalado, sesion, n) => {
+    const [clase, titulo] = !instalado ? ['', 'No instalado'] : sesion === true ? ['pill--ok', 'Con sesión iniciada'] : sesion === false ? ['', 'Instalado, sin sesión'] : ['pill--medio', 'Instalado: sesión sin comprobar'];
+    return `<span class="pill ${clase}" title="${titulo}"><i></i>${n}</span>`;
+  };
   document.getElementById('nav').innerHTML = `
     <a class="nav__brand" href="#/inicio" aria-label="TAMO CREATOR, inicio">
       <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 11h36v6.4H35.2V42h-6.4V17.4H14z"/><rect x="14" y="48" width="36" height="3.3"/></svg>
@@ -140,7 +144,7 @@ function pintarNav() {
       ${Object.entries(VISTAS).map(([k, v]) => `<a class="nav__link ${k === actual ? 'is-here' : ''}" href="#/${k}" ${k === actual ? 'aria-current="page"' : ''}>${v.titulo}</a>`).join('')}
     </nav>
     <a class="nav__estado" href="#/conexiones" aria-label="Estado de las conexiones">
-      ${app.conexiones ? punto(h.claude?.ok, 'Claude') + punto(h.codex?.ok, 'Codex') + punto(h.higgsfield?.sesion, 'Higgsfield') : '<span class="pill">Revisando…</span>'}
+      ${app.conexiones ? punto(h.claude?.ok, h.claude?.sesion, 'Claude') + punto(h.codex?.ok, null, 'Codex') + punto(h.higgsfield?.ok, h.higgsfield?.sesion, 'Higgsfield') : '<span class="pill">Revisando…</span>'}
     </a>`;
 }
 

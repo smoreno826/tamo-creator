@@ -25,7 +25,7 @@ TAMO CREATOR hace tres cosas:
 ## Lo que te decimos y otros no
 - **El audio generado por IA suena genérico y repetitivo.** Recomendamos tu carpeta de sonidos; tu agente te dice cómo editarlos.
 - **El modelo más caro no garantiza un buen video.** Lo que más cambia el resultado es el esfuerzo con el que trabaja.
-- **Cuánto de tu plan se va.** Un estimado con rango antes de lanzar, incluidas las rondas de corrección. Es una estimación nuestra, no un dato oficial, y se calibra con tu uso real.
+- **Cuánto de tu plan se va.** Un estimado con rango antes de lanzar, incluidas las rondas de corrección. Es una estimación nuestra, no un dato oficial, y se calibra con tu uso real. **Todavía no incluye todos los planes ni los límites semanales:** si tu plan no aparece o no tiene ventana de 5 horas, ese porcentaje no te sirve. Revisa tu uso real en Claude.
 - **Cuántos créditos cuesta la IA generativa.** Es el precio que da Higgsfield, antes de generar. Tú eliges qué aprobar.
 - **Qué puede hacer Claude en tu computadora.** Lo ves antes de empezar, incluidos los límites que no podemos garantizar.
 
@@ -54,7 +54,7 @@ El instalador revisa tu equipo e instala la app, que ya incluye Hyperframes.
 Después inicia sesión **con tus cuentas** (una sola vez):
 
 ```
-claude                  # y dentro: /login
+claude auth login       # hace falta aunque ya uses la app de Claude
 codex                   # si usas Codex
 higgsfield auth login   # si vas a usar IA generativa
 ```
@@ -82,7 +82,7 @@ Crea un acceso con el logotipo en el menú Inicio y en el escritorio. Después b
 | **Crear** | Respondes 7 pasos: tipo, formato, estilo, contenido, audio, cuenta/modelo/costo, resumen |
 | **Preview** | Editas el storyboard y lo reproduces. Desde aquí produces, le respondes a Claude y apruebas la IA generativa |
 | **Revisión** | Marcas correcciones sobre el video y ajustas parámetros. Cada versión tiene los suyos |
-| **Conexiones** | Ves qué tienes instalado y cómo instalar lo que falta |
+| **Conexiones** | Ves qué tienes instalado, si Claude y Higgsfield tienen sesión y cómo resolver lo que falta |
 
 ### Producir
 
@@ -145,7 +145,7 @@ scripts/           instalación, copia de skills, revisión de colaboración
 npm run probar
 ```
 
-Son 26 pruebas con un Claude y un Higgsfield **falsos**, en una carpeta temporal: no usan tus cuentas ni tocan tus proyectos. Revisan, entre otras cosas, que Detener funcione, que dos clics no inicien dos producciones, que nada gaste créditos sin aprobación, que no se cobre dos veces y que las correcciones no se mezclen entre versiones. Córrelas antes de subir cambios a `server/`, `src/lib/` o `pruebas/`.
+Son 27 pruebas con un Claude y un Higgsfield **falsos**, en una carpeta temporal: no usan tus cuentas ni tocan tus proyectos. Revisan, entre otras cosas, que Detener funcione, que dos clics no inicien dos producciones, que nada gaste créditos sin aprobación, que no se cobre dos veces y que las correcciones no se mezclen entre versiones. Córrelas antes de subir cambios a `server/`, `src/lib/` o `pruebas/`.
 
 ## Colaboración
 - Cada quien trabaja en su carpeta dentro de `colaboradores/`.

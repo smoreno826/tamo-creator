@@ -27,7 +27,7 @@ test('produce: el encargo llega con acentos, con sus permisos y fuera de otra se
   const c = L.llamadas.claude().at(-1);
   assert.equal(c.prompt, 'Haz el video: animación y señal ✔');
   assert.equal(path.basename(c.cwd), 'uno');
-  assert.equal(c.anidado, null);
+  assert.deepEqual(c.heredadas, [], 'no hereda la cuenta, el esfuerzo ni la conexión de otra sesión de Claude');
   for (const a of ['--strict-mcp-config', '.tamo/permisos.json', 'acceptEdits', 'claude-sonnet-5-5']) assert.ok(c.args.includes(a), a);
   assert.ok(!c.args.join(' ').includes('animación'), 'el texto nunca va en la línea de comandos');
 });
@@ -106,6 +106,32 @@ test('antes de gastar revisa lo que falta', async () => {
   const l = (await S.pedir('/api/proyectos/revisa/listo')).datos;
   assert.deepEqual(l.errores, []);
   assert.match(l.avisos[0], /sin audio/);
+});
+
+test('sin sesión de Claude no empieza, y las conexiones dicen la verdad', async () => {
+  const antes = L.llamadas.claude().length;
+  const conexion = async () => (await S.pedir('/api/estado?forzar')).datos.herramientas.claude;
+  const listo = async () => (await S.pedir('/api/proyectos/uno/listo')).datos;
+  await guardar('uno');
+  try {
+    L.modo({ sinSesion: true });
+    const r = await producir('uno');
+    assert.equal(r.codigo, 412);
+    assert.match(r.datos.error, /no tiene una sesión iniciada.*claude auth login/);
+    assert.deepEqual([(await conexion()).ok, (await conexion()).sesion], [true, false], 'instalado no significa conectado');
+
+    L.modo({ authRara: true });
+    assert.equal((await conexion()).sesion, null, 'si no se puede comprobar, no se afirma');
+    assert.deepEqual((await listo()).errores, []);
+    assert.match((await listo()).avisos.join(' '), /No pude comprobar/);
+
+    L.modo({ metodo: 'api_key' });
+    assert.match((await listo()).avisos.join(' '), /llave de API: se cobra aparte/);
+  } finally { L.modo({}); }
+  assert.equal((await conexion()).sesion, true);
+  assert.deepEqual((await listo()).avisos, []);
+  assert.ok(!JSON.stringify((await S.pedir('/api/estado')).datos).includes('privado@'));
+  assert.equal(L.llamadas.claude().length, antes, 'comprobarlo no usa la cuenta');
 });
 
 test('el catálogo de modelos se prepara para el agente y descarta nombres peligrosos', async () => {

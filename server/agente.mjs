@@ -8,7 +8,7 @@
 import crypto from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { resolver, lanzar, matarArbol, matarYa } from './procesos.mjs';
+import { correr, resolver, lanzar, matarArbol, matarYa } from './procesos.mjs';
 import { guardarJson } from './archivos.mjs';
 
 const MAX_LINEAS = 1500;
@@ -19,6 +19,29 @@ const archivoDe = (dir) => path.join(dir, '.tamo', 'ejecucion.json');
 let actual = null; // la única producción viva
 
 export class ErrorUsuario extends Error { constructor(codigo, mensaje) { super(mensaje); this.codigo = codigo; } }
+
+/**
+ * Entorno para Claude. Si la app se abrió desde otra sesión de Claude, se quitan las variables de esa sesión:
+ * podrían cambiarle la cuenta, el esfuerzo o la conexión sin que el usuario lo sepa.
+ */
+export function entornoParaClaude(base = process.env) {
+  const env = { ...base };
+  if (Object.keys(env).some((k) => /^CLAUDECODE$/i.test(k))) {
+    for (const k of Object.keys(env)) if (/^(CLAUDE|ANTHROPIC)/i.test(k) && !/^(CLAUDE_CONFIG_DIR|CLAUDE_CODE_GIT_BASH_PATH)$/i.test(k)) delete env[k];
+  }
+  env.ENABLE_CLAUDEAI_MCP_SERVERS = 'false'; // sin conectores: gasta menos y cierra otra puerta a tus créditos
+  return env;
+}
+
+/** Consulta gratuita: ¿Claude Code tiene sesión? `sesion: null` = no se pudo comprobar. No lee datos personales. */
+export async function sesionClaude() {
+  const r = await correr('claude', ['auth', 'status', '--json'], { ms: 20000, env: entornoParaClaude() });
+  if (!r.existe) return { instalado: false, sesion: false, metodo: null };
+  try {
+    const d = JSON.parse(r.salida); // sin sesión responde con código 1, pero también en JSON
+    return { instalado: true, sesion: typeof d.loggedIn === 'boolean' ? d.loggedIn : null, metodo: typeof d.authMethod === 'string' ? d.authMethod : null };
+  } catch { return { instalado: true, sesion: null, metodo: null }; }
+}
 
 /* ── guardar y leer ── */
 const colas = new WeakMap();
@@ -96,7 +119,8 @@ function interpretar(e, ev) {
   } else if (ev.type === 'result') {
     e.resultado = typeof ev.result === 'string' ? ev.result : '';
     e.bien = !ev.is_error;
-    e.uso = { turnos: ev.num_turns, duracionMs: ev.duration_ms, tokens: ev.usage };
+    // Gasto real que reporta Claude, para calibrar el estimado. El costo equivale a precio de API: con suscripción no es un cobro.
+    e.uso = { turnos: ev.num_turns, duracionMs: ev.duration_ms, tokens: ev.usage, porModelo: ev.modelUsage, costoEquivalenteApi: ev.total_cost_usd };
     e.bloqueados = [...new Set((ev.permission_denials || []).map((d) => describirAccion(d.tool_name, d.tool_input, e.dir)))].slice(0, 20);
     if (!e.bien && !e.resultado) e.resultado = `Claude se detuvo con un error (${corto(ev.subtype || 'sin detalle', 60)}).`;
   }
@@ -133,17 +157,11 @@ export async function arrancar(e, { archivo, modelo, esfuerzo, mensaje, previa =
 }
 
 function abrir(e, prog, { modelo, esfuerzo, mensaje, sesionPrevia }) {
-
-  const env = { ...process.env };
-  // Si la app se abrió desde otra sesión de Claude Code, estas marcas harían fallar a la nueva.
-  for (const k of Object.keys(env)) if (/^(CLAUDECODE|CLAUDE_CODE_(ENTRYPOINT|SSE_PORT|SESSION_ID|CHILD_SESSION))$/i.test(k)) delete env[k];
-  env.ENABLE_CLAUDEAI_MCP_SERVERS = 'false'; // sin conectores: gasta menos y cierra otra puerta a tus créditos
-
   const hijo = lanzar(prog, [
     '-p', '--output-format', 'stream-json', '--verbose', '--model', modelo, '--effort', esfuerzo,
     '--permission-mode', 'acceptEdits', '--settings', '.tamo/permisos.json', '--strict-mcp-config',
     ...(sesionPrevia ? ['--resume', sesionPrevia] : ['--session-id', e.sesion]),
-  ], { cwd: e.dir, env, stdio: ['pipe', 'pipe', 'pipe'] });
+  ], { cwd: e.dir, env: entornoParaClaude(), stdio: ['pipe', 'pipe', 'pipe'] });
   e.hijo = hijo;
 
   let cerrado;

@@ -82,15 +82,15 @@ function hyperframes() {
 let cacheEstado = null;
 async function estado(forzar) {
   if (cacheEstado && !forzar && Date.now() - cacheEstado.t < 60000) return cacheEstado.v;
-  const [claude, codex, cuenta, ffmpeg] = await Promise.all([
-    correr('claude', ['--version']), correr('codex', ['--version']), hf.cuenta(), correr('ffmpeg', ['-version']),
+  const [claude, sesion, codex, cuenta, ffmpeg] = await Promise.all([
+    correr('claude', ['--version']), agente.sesionClaude(), correr('codex', ['--version']), hf.cuenta(), correr('ffmpeg', ['-version']),
   ]);
   const h = hyperframes();
   const v = {
     plataforma: process.platform,
     node: process.version,
     herramientas: {
-      claude: { ok: claude.ok, detalle: claude.ok ? primeraLinea(claude.salida) : null },
+      claude: { ok: claude.ok, sesion: sesion.sesion, detalle: claude.ok ? primeraLinea(claude.salida) : null },
       codex: { ok: codex.ok, detalle: codex.ok ? primeraLinea(codex.salida) : null },
       higgsfield: { ok: cuenta.instalado, sesion: cuenta.sesion, cuenta: cuenta.sesion ? { creditos: cuenta.creditos, plan: cuenta.plan } : null, llaveEnv: Boolean(process.env.HIGGSFIELD_API_KEY) },
       hyperframes: { ok: Boolean(h.version), detalle: h.version ? `hyperframes@${h.version}` : null, skillClaude: h.skillClaude, skillCodex: h.skillCodex },
@@ -107,7 +107,13 @@ async function revisarListo(dir, p) {
   const errores = [], avisos = [];
   const h = hyperframes();
   if (p.plataforma !== 'claude') errores.push('Con Codex, la producción se inicia desde la terminal.');
-  else if (!resolver('claude')) errores.push('No encontré Claude Code. Revisa la sección Conexiones.');
+  else {
+    const c = await agente.sesionClaude();
+    if (!c.instalado) errores.push('No encontré Claude Code. Revisa la sección Conexiones.');
+    else if (c.sesion === false) errores.push('Claude Code no tiene una sesión iniciada en esta computadora. La sesión de la app de Claude es distinta. Abre una terminal y corre: claude auth login');
+    else if (c.sesion === null) avisos.push('No pude comprobar si Claude Code tiene una sesión iniciada. Si no la tiene, no podrá empezar.');
+    if (/key/i.test(c.metodo || '') && p.plan !== 'api') avisos.push('Claude Code está usando una llave de API: se cobra aparte de tu plan.');
+  }
   if (!resolver('ffmpeg')) errores.push('Falta FFmpeg: sin él no se puede exportar el video. Revisa la sección Conexiones.');
   if (p.motor === 'hyperframes') {
     if (!h.version) errores.push('Falta Hyperframes. En la carpeta de la app, corre: npm install');

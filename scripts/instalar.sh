@@ -41,5 +41,5 @@ if [ $TODO -eq 1 ]; then
   HYPERFRAMES_NO_TELEMETRY=1 npx --no-install hyperframes browser ensure || echo "No quedó listo. Hyperframes lo intentará de nuevo al exportar."
 fi
 
-echo; echo "Inicia sesión con TUS cuentas:  claude  ·  codex  ·  higgsfield auth login"
+echo; echo "Inicia sesión con TUS cuentas:  claude auth login  ·  codex  ·  higgsfield auth login"
 echo "Abre la app:  npm run dev   →  http://localhost:5180"

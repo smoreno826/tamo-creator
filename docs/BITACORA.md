@@ -4,6 +4,26 @@ Registro del proceso de TAMO CREATOR. Lo más reciente va arriba. Cada entrada d
 
 ---
 
+## 2026-11-30 · Revisión antes del primer video real (Santiago, con Claude Code)
+
+Santiago autorizó un video real de 6 segundos. Antes de gastar, se revisaron la sesión de Claude Code y los límites del plan. Aparecieron dos problemas, así que **el video todavía no se produce**:
+
+- **Claude Code no tenía una sesión iniciada en la computadora.** Es distinta de la sesión de la app de Claude. La producción habría fallado, pero TAMO CREATOR mostraba a Claude como «Conectado» porque solo comprobaba que estuviera instalado.
+- **El gasto que se le informó a Santiago no correspondía a su cuenta.** Se calculó para una ventana de 5 horas, pero hay planes que solo tienen límites semanales. El estimador todavía no los incluye, así que en esos casos su porcentaje no sirve.
+
+**Qué se corrigió**
+- La app comprueba la sesión de Claude Code con una consulta gratuita (`claude auth status`). Si no hay sesión, no empieza y explica cómo iniciarla. Si no puede comprobarla, lo dice.
+- En el menú, verde significa que la sesión se comprobó. Ámbar significa que el programa está instalado, pero la app no puede comprobar su sesión (por ahora, siempre pasa con Codex).
+- Si la app se abre desde otra sesión de Claude, la producción ya no hereda sus variables. Podían cambiarle la cuenta, el esfuerzo o la conexión.
+- Cada producción guarda el gasto que reporta Claude (tokens por modelo y costo equivalente de API) para calibrar el estimado.
+- Se agregó una prueba. Ya son 27, y pasaron 5 veces seguidas.
+
+**Pendiente**
+- Iniciar sesión en Claude Code, confirmar el gasto con Santiago y producir el video. El proyecto ya está preparado.
+- Adaptar el estimador a los planes con límites semanales.
+
+---
+
 ## 2026-11-30 · Versión 0.2: corregir lo que impedía producir (Santiago, con Claude Code)
 
 jriesgo aceptó la invitación y ya puede subir cambios. Todavía no ha subido nada.
