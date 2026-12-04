@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del estilo «Tipografía cinética» de TAMO CREATOR. Ciclo de 6 s que se repite sin corte. -->
+    <meta name="tamo:portada" content="2.75" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --fondo: #0e0e0e;
+        --tinta: #f4f1ea;
+        --acento: #ff4a1c;
+        --gris: #8a877f;
+        --display: 'League Gothic', sans-serif;
+        --mono: 'IBM Plex Mono', monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--fondo); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: var(--display); color: var(--tinta); }
+      .capa { position: absolute; inset: 0; }
+      #fondo { background: var(--fondo); }
+      #marea { position: absolute; inset: 0; background: var(--acento); }
+      .palabra { position: absolute; inset: 0; display: grid; place-items: center; }
+      .mascara { overflow: hidden; line-height: 0.86; padding: 0.04em 0.02em 0; }
+      .mascara > span, .golpe { display: block; }
+      .grande { font-size: 860px; letter-spacing: -0.01em; }
+      .acento { color: var(--acento); }
+      #p-al .golpe { display: grid; justify-items: center; }
+      #p-al .mascara { font-size: 470px; }
+      #p-120 .golpe { display: flex; align-items: flex-end; gap: 36px; color: var(--fondo); }
+      #p-120 .cifra { font-size: 840px; line-height: 0.82; font-variant-numeric: tabular-nums; }
+      #p-120 .unidad { font: 500 64px/1 var(--mono); letter-spacing: 0.08em; padding-bottom: 70px; }
+      #marquesina { position: absolute; inset: 0; display: grid; align-content: center; gap: 6px; }
+      .fila { white-space: nowrap; font-size: 330px; line-height: 0.88; color: transparent; -webkit-text-stroke: 3px var(--tinta); }
+      .fila b { font-weight: 400; color: var(--acento); -webkit-text-stroke: 0; }
+      #linea { position: absolute; left: 0; right: 0; top: 537px; height: 6px; }
+      #linea i { display: block; width: 100%; height: 100%; background: var(--acento); }
+      .rotulo { position: absolute; font: 500 28px/1 var(--mono); letter-spacing: 0.14em; color: var(--gris); }
+      #rotulo-estilo { left: 96px; top: 84px; }
+      #compas { right: 96px; bottom: 84px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080">
+      <div id="fondo" class="clip capa" data-start="0" data-duration="6" data-track-index="0"><div id="marea"></div></div>
+
+      <div id="p-tu" class="clip palabra" data-start="0" data-duration="0.5" data-track-index="1">
+        <div class="mascara grande"><span>TU</span></div>
+      </div>
+      <div id="p-idea" class="clip palabra" data-start="0.5" data-duration="0.5" data-track-index="1">
+        <div class="mascara grande"><span>IDEA</span></div>
+      </div>
+      <div id="p-se" class="clip palabra" data-start="1" data-duration="0.5" data-track-index="1">
+        <div class="mascara grande"><span>SE</span></div>
+      </div>
+      <div id="p-mueve" class="clip palabra" data-start="1.5" data-duration="0.5" data-track-index="1">
+        <div class="mascara grande acento"><span>MUEVE</span></div>
+      </div>
+      <div id="p-al" class="clip palabra" data-start="2" data-duration="1" data-track-index="1">
+        <div class="golpe">
+          <div class="mascara"><span>AL</span></div>
+          <div class="mascara acento"><span>RITMO</span></div>
+        </div>
+      </div>
+      <div id="p-120" class="clip palabra" data-start="3" data-duration="1" data-track-index="1">
+        <div class="golpe"><span class="cifra" id="cifra">0</span><span class="unidad">BPM</span></div>
+      </div>
+      <div id="marquesina" class="clip" data-start="4" data-duration="1.25" data-track-index="1" data-layout-allow-overflow data-layout-ignore>
+        <div class="fila" id="fila-1">RITMO · IDEA · <b>CORTE</b> · RITMO · IDEA · <b>CORTE</b> · RITMO · IDEA ·</div>
+        <div class="fila" id="fila-2">CORTE · <b>RITMO</b> · IDEA · CORTE · <b>RITMO</b> · IDEA · CORTE · RITMO ·</div>
+        <div class="fila" id="fila-3">IDEA · CORTE · <b>RITMO</b> · IDEA · CORTE · <b>RITMO</b> · IDEA · CORTE ·</div>
+      </div>
+      <div id="linea" class="clip" data-start="5.1" data-duration="0.8" data-track-index="2"><i></i></div>
+
+      <p id="rotulo-estilo" class="clip rotulo" data-start="0" data-duration="6" data-track-index="3"><span>TIPOGRAFÍA CINÉTICA</span></p>
+      <p id="compas" class="clip rotulo" data-start="0" data-duration="6" data-track-index="3"><span id="compas-n">♩ 01 / 12</span></p>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const B = 0.5; // un beat a 120 BPM
+
+      // 1 · TU: aparece con un golpe de escala y desenfoque.
+      tl.fromTo('#p-tu span', { scale: 1.2, opacity: 0, filter: 'blur(14px)' }, { scale: 1, opacity: 1, filter: 'blur(0px)', duration: 0.16, ease: 'power4.out' }, 0.02);
+      // 2 · IDEA: sube desde la máscara.
+      tl.fromTo('#p-idea span', { yPercent: 100 }, { yPercent: 0, duration: 0.24, ease: 'expo.out' }, B);
+      // 3 · SE: latigazo lateral que aterriza nítido.
+      tl.fromTo('#p-se span', { x: -260, filter: 'blur(18px)' }, { x: 0, filter: 'blur(0px)', duration: 0.2, ease: 'expo.out' }, 2 * B);
+      // 4 · MUEVE: se estira desde el centro, en el color de acento.
+      tl.fromTo('#p-mueve span', { scaleX: 0.3, scaleY: 1.15 }, { scaleX: 1, scaleY: 1, duration: 0.22, ease: 'power4.out' }, 3 * B);
+      // 5 · AL RITMO: dos líneas escalonadas y un golpe en el siguiente beat.
+      tl.fromTo('#p-al .mascara:nth-child(1) span', { yPercent: 100 }, { yPercent: 0, duration: 0.26, ease: 'expo.out' }, 4 * B);
+      tl.fromTo('#p-al .mascara:nth-child(2) span', { yPercent: 100 }, { yPercent: 0, duration: 0.26, ease: 'expo.out' }, 4 * B + 0.09);
+      tl.set('#p-al .golpe', { scale: 1.07 }, 5 * B);
+      tl.to('#p-al .golpe', { scale: 1, duration: 0.36, ease: 'power2.out' }, 5 * B);
+      // 6 · El fondo se inunda de color y cuenta hasta 120.
+      tl.fromTo('#marea', { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: 0.22, ease: 'power3.inOut' }, 6 * B - 0.1);
+      tl.fromTo('#cifra', { textContent: 0 }, { textContent: 120, snap: { textContent: 1 }, duration: 0.7, ease: 'power2.out' }, 6 * B + 0.05);
+      tl.fromTo('#p-120 .golpe', { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: 0.2, ease: 'power3.out' }, 6 * B);
+      tl.to('.rotulo span', { color: '#0e0e0e', duration: 0.1, ease: 'power2.inOut' }, 6 * B - 0.11);
+      tl.to('.rotulo span', { color: '#8a877f', duration: 0.12, ease: 'power2.inOut' }, 8 * B - 0.1);
+      tl.set('#marea', { transformOrigin: '50% 0%' }, 8 * B - 0.13);
+      tl.to('#marea', { scaleY: 0, duration: 0.2, ease: 'power3.in' }, 8 * B - 0.12);
+      // 7 · Marquesina: tres filas que corren en sentidos opuestos.
+      const filas = ['#fila-1', '#fila-2', '#fila-3'];
+      filas.forEach((f, i) => {
+        const ida = i % 2 === 0;
+        tl.fromTo(f, { x: ida ? 0 : -900 }, { x: ida ? -900 : 0, duration: 1.25, ease: 'none' }, 8 * B);
+        tl.fromTo(f, { scaleY: 0 }, { scaleY: 1, duration: 0.2, ease: 'power3.out' }, 8 * B + i * 0.06);
+        tl.to(f, { scaleY: 0, duration: 0.16, ease: 'power3.in' }, 10 * B + 0.02 + i * 0.05);
+      });
+      // 8 · Todo se cierra en una línea que vuelve a cero: el ciclo empieza de nuevo.
+      tl.fromTo('#linea i', { scaleX: 0 }, { scaleX: 1, duration: 0.2, ease: 'expo.out' }, 5.1);
+      tl.to('#linea i', { scaleX: 0, duration: 0.24, ease: 'power3.in' }, 5.5);
+      // Contador de compases, un cambio por beat.
+      for (let k = 0; k < 12; k++) tl.set('#compas-n', { textContent: `♩ ${String(k + 1).padStart(2, '0')} / 12` }, k * B);
+
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

@@ -3,37 +3,37 @@
 /** Tipos de video. `trabajo` = miles de tokens aproximados por escena a esfuerzo medio (estimación propia, ver estimador.js). */
 export const TIPOS = [
   {
-    id: 'motion', titulo: 'Full motion graphics', preview: 'motion',
+    id: 'motion', titulo: 'Full motion graphics',
     resumen: 'Todo se dibuja con código: tipografía, formas, gráficas, transiciones.',
     ideal: 'Explicativos, anuncios de producto, títulos, reels con texto.',
     necesita: ['agente'], trabajo: 38,
   },
   {
-    id: 'motion-ia', titulo: 'Motion graphics + IA generativa', preview: 'motion-ia',
+    id: 'motion-ia', titulo: 'Motion graphics + IA generativa',
     resumen: 'Motion graphics encima o intercalado con tomas generadas por IA.',
     ideal: 'Piezas de marca con fondos o personajes que el código no puede dibujar.',
     necesita: ['agente', 'higgsfield'], trabajo: 44,
   },
   {
-    id: 'video-motion', titulo: 'Tu video + motion graphics', preview: 'video-motion',
+    id: 'video-motion', titulo: 'Tu video + motion graphics',
     resumen: 'Subes tu material grabado y le agregamos títulos, rótulos y gráficos.',
     ideal: 'Entrevistas, vlogs, tutoriales, videos de producto ya grabados.',
     necesita: ['agente', 'material'], trabajo: 30,
   },
   {
-    id: 'video-ia', titulo: 'Tu video editado con IA', preview: 'video-ia',
+    id: 'video-ia', titulo: 'Tu video editado con IA',
     resumen: 'Tu material grabado, con tomas extendidas, reemplazadas o estilizadas con IA.',
     ideal: 'Cambiar fondos, extender planos, estilizar una toma real.',
     necesita: ['agente', 'higgsfield', 'material'], trabajo: 26,
   },
   {
-    id: 'ia', titulo: 'Full IA generativa', preview: 'ia',
+    id: 'ia', titulo: 'Full IA generativa',
     resumen: 'Todas las tomas se generan con IA; el agente escribe los prompts y arma el corte.',
     ideal: 'Cortos cinematográficos, conceptos, mood films.',
     necesita: ['agente', 'higgsfield'], trabajo: 18,
   },
   {
-    id: '3d', titulo: 'Motion graphics 3D', preview: '3d',
+    id: '3d', titulo: 'Motion graphics 3D',
     resumen: 'Escenas 3D en tiempo real con three.js: objetos, cámara, luces y materiales.',
     ideal: 'Logos 3D, producto girando, tipografía con profundidad.',
     necesita: ['agente'], trabajo: 52,
@@ -47,17 +47,8 @@ export const FORMATOS = [
   { id: '4:5', titulo: 'Retrato', uso: 'Feed de Instagram', w: 1080, h: 1350 },
 ];
 
-/** Estilos visuales propios de TAMO CREATOR. `motion` decide cómo se mueve la miniatura. */
-export const ESTILOS = [
-  { id: 'cinetico', titulo: 'Tipografía cinética', nota: 'Palabras grandes que entran al ritmo.', fondo: '#1b1d1a', a: '#ffb700', b: '#fff8ef', motion: 'tipo' },
-  { id: 'editorial', titulo: 'Editorial limpio', nota: 'Retícula, mucho aire, líneas finas.', fondo: '#fff8ef', a: '#252525', b: '#ffb700', motion: 'lineas' },
-  { id: 'neon', titulo: 'Neón', nota: 'Trazos brillantes sobre negro.', fondo: '#07080c', a: '#39f0c0', b: '#ff3d8b', motion: 'trazo' },
-  { id: 'bauhaus', titulo: 'Geométrico', nota: 'Círculos, barras y colores planos.', fondo: '#efe6d5', a: '#d8352a', b: '#1f4fa8', motion: 'formas' },
-  { id: 'blueprint', titulo: 'Plano técnico', nota: 'Cuadrícula, cotas y trazos de dibujo.', fondo: '#0f2f57', a: '#dce9ff', b: '#7fb2ff', motion: 'lineas' },
-  { id: 'retro', titulo: 'Retro VHS', nota: 'Scanlines, desfase de color, ruido.', fondo: '#17121f', a: '#ff5fa2', b: '#5ff2ff', motion: 'vhs' },
-  { id: 'gradiente', titulo: 'Gradiente líquido', nota: 'Manchas suaves de color en movimiento.', fondo: '#120f24', a: '#7b5cff', b: '#ff8a5c', motion: 'blobs' },
-  { id: 'particulas', titulo: 'Partículas', nota: 'Puntos que forman y deshacen figuras.', fondo: '#101211', a: '#ffb700', b: '#8a8778', motion: 'puntos' },
-];
+/** Estilos visuales: su dirección de arte, sus prompts y su muestra animada están en estilos.js. */
+export { ESTILOS } from './estilos.js';
 
 export const AUDIO = [
   {
@@ -120,6 +111,22 @@ export const MOTORES = {
   hyperframes: { titulo: 'Hyperframes', texto: 'Composiciones HTML que se renderizan a MP4 de forma determinista. Mismo resultado cada vez; es el motor para Codex.' },
 };
 
+/** Cuánto acceso tiene el agente en tu computadora. Se elige en la bienvenida (valor inicial) y en cada proyecto. */
+export const ACCESOS = [
+  {
+    id: 'protegido', titulo: 'Protegido', etiqueta: 'Recomendado para empezar',
+    resumen: 'Trabaja solo en la carpeta del proyecto, con Hyperframes y FFmpeg.',
+    aFavor: 'Tus archivos quedan a salvo y sabes exactamente qué puede hacer.',
+    enContra: 'Si necesita otra herramienta, se bloquea y el resultado puede salir más limitado.',
+  },
+  {
+    id: 'completo', titulo: 'Acceso completo', etiqueta: 'Mejores resultados, más riesgo',
+    resumen: 'Usa cualquier programa, instala lo que le falte y busca en internet, sin pedirte permiso.',
+    aFavor: 'Suele lograr mejores resultados: no se atora y resuelve solo lo que le falta.',
+    enContra: 'Puede modificar o borrar archivos fuera del proyecto, instalar programas y gastar más uso. Las protecciones de la app no se pueden garantizar al 100 %.',
+  },
+];
+
 export const PASOS = [
   { id: 'tipo', titulo: 'Tipo de video' },
   { id: 'formato', titulo: 'Formato y duración' },
@@ -132,8 +139,8 @@ export const PASOS = [
 
 export const PROYECTO_NUEVO = () => ({
   nombre: '', tipo: null, formato: '16:9', duracion: 20, fps: 30,
-  estilo: null, mensaje: '', audiencia: '', textoPantalla: '', referencias: '', carpetaMaterial: '',
+  estilo: null, referenciasPropias: [], notaReferencia: '', mensaje: '', audiencia: '', textoPantalla: '', referencias: '', carpetaMaterial: '',
   audio: 'carpeta', carpetaAudio: '',
-  plataforma: 'claude', motor: 'hyperframes', modelo: 'claude-sonnet-5-5', esfuerzo: 'high', plan: 'pro', rondas: 2,
+  plataforma: 'claude', motor: 'hyperframes', modelo: 'claude-sonnet-5-5', esfuerzo: 'high', plan: 'pro', rondas: 2, acceso: 'protegido',
   escenas: [], revisiones: {}, etapa: 'brief',
 });

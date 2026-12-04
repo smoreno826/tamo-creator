@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del estilo «Geométrico» de TAMO CREATOR. Ciclo de 6 s que se repite sin corte:
+         la retícula empieza y termina en la misma composición; en medio sus formas giran, cambian de color y dejan pasar un bloque de texto y un círculo. -->
+    <meta name="tamo:portada" content="3.9" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --crema: #efe6d5;
+        --negro: #1b1b1b;
+        --rojo: #e63322;
+        --azul: #1f4fa8;
+        --amarillo: #f2b705;
+        --display: 'Archivo Black', sans-serif;
+        --mono: 'IBM Plex Mono', monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--crema); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--crema); }
+      .capa { position: absolute; inset: 0; }
+      #fondo { background: var(--crema); }
+
+      /* Retícula de 4×3 módulos de 240 px, sin separación. */
+      #reticula { position: absolute; left: 480px; top: 180px; width: 960px; height: 720px; }
+      .modulo { position: absolute; width: 240px; height: 240px; overflow: hidden; }
+      .giro { position: absolute; inset: 0; }
+      .forma { position: absolute; display: block; }
+      .crema { background: var(--crema); } .negro { background: var(--negro); } .rojo { background: var(--rojo); }
+      .azul { background: var(--azul); } .amarillo { background: var(--amarillo); }
+
+      /* Cuarto de círculo: un círculo de radio 240 con el centro en una esquina del módulo. */
+      .cuarto { width: 480px; height: 480px; border-radius: 50%; }
+      .cuarto.tl { left: -240px; top: -240px; } .cuarto.tr { left: 0; top: -240px; }
+      .cuarto.bl { left: -240px; top: 0; } .cuarto.br { left: 0; top: 0; }
+      /* Medio círculo: un círculo de diámetro 240 con el centro a la mitad de un borde. */
+      .medio { width: 240px; height: 240px; border-radius: 50%; }
+      .medio.arriba { left: 0; top: -120px; } .medio.abajo { left: 0; top: 120px; }
+      .medio.izq { left: -120px; top: 0; } .medio.der { left: 120px; top: 0; }
+      .circulo { width: 144px; height: 144px; border-radius: 50%; left: 48px; top: 48px; }
+      .barra.h { width: 240px; height: 60px; left: 0; top: 90px; }
+      .barra.v { width: 60px; height: 240px; left: 90px; top: 0; }
+      .cuadro { width: 120px; height: 120px; }
+      .cuadro.tl { left: 0; top: 0; } .cuadro.tr { left: 120px; top: 0; } .cuadro.bl { left: 0; top: 120px; } .cuadro.br { left: 120px; top: 120px; }
+      /* La tinta del cambio de color crece desde el centro de su forma. */
+      .tinta { clip-path: circle(0% at 50% 50%); box-sizing: content-box; padding: 1px; margin: -1px; } /* 1 px más grande: tapa el borde suavizado de la forma de abajo */
+
+      /* Círculo amarillo que rueda por la composición. */
+      #rueda { position: absolute; left: 0; top: 180px; width: 480px; height: 480px; }
+      #rueda-giro { position: absolute; inset: 0; border-radius: 50%; background: var(--amarillo); overflow: hidden; }
+      #rueda-giro i { position: absolute; left: 0; top: 0; width: 240px; height: 240px; background: var(--rojo); }
+
+      /* Bloque negro de texto sobre dos módulos. */
+      #bloque { position: absolute; left: 720px; top: 420px; width: 480px; height: 240px; }
+      #bloque-caja { position: absolute; inset: 0; background: var(--negro); clip-path: inset(0 100% 0 0); }
+      #bloque-texto { position: absolute; left: 40px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; opacity: 0; }
+      .linea { overflow: hidden; font: 400 84px/0.92 var(--display); color: var(--crema); letter-spacing: -0.01em; padding-top: 0.04em; }
+      .linea span { display: block; }
+
+      .rotulo { position: absolute; font: 500 28px/1 var(--mono); letter-spacing: 0.14em; color: rgba(27, 27, 27, 0.72); }
+      #rotulo-estilo { left: 96px; top: 84px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080">
+      <div id="fondo" class="clip capa" data-start="0" data-duration="6" data-track-index="0"></div>
+
+      <div id="reticula" class="clip" data-start="0" data-duration="6" data-track-index="1" data-layout-ignore>
+        <div class="modulo crema" id="m00" style="left: 0px; top: 0px" data-giro="90" data-diag="0">
+          <div class="giro">
+            <i class="forma cuarto br rojo"></i>
+            <i class="forma cuarto br azul tinta ida" data-orden="0"></i>
+            <i class="forma cuarto br rojo tinta vuelta" data-orden="0"></i>
+          </div>
+        </div>
+        <div class="modulo crema" id="m01" style="left: 240px; top: 0px" data-giro="-90" data-diag="1">
+          <div class="giro">
+            <i class="forma cuarto bl rojo"></i>
+            <i class="forma cuarto bl azul tinta ida" data-orden="1"></i>
+            <i class="forma cuarto bl rojo tinta vuelta" data-orden="1"></i>
+          </div>
+        </div>
+        <div class="modulo negro" id="m02" style="left: 480px; top: 0px" data-giro="90" data-diag="2">
+          <div class="giro">
+            <i class="forma medio der azul"></i>
+            <i class="forma medio der rojo tinta ida" data-orden="2"></i>
+            <i class="forma medio der azul tinta vuelta" data-orden="2"></i>
+          </div>
+        </div>
+        <div class="modulo amarillo" id="m03" style="left: 720px; top: 0px" data-giro="90" data-diag="3">
+          <div class="giro">
+            <i class="forma medio izq azul"></i>
+            <i class="forma medio izq rojo tinta ida" data-orden="3"></i>
+            <i class="forma medio izq azul tinta vuelta" data-orden="3"></i>
+          </div>
+        </div>
+        <div class="modulo crema" id="m10" style="left: 0px; top: 240px" data-giro="-90" data-diag="1">
+          <div class="giro">
+            <i class="forma cuarto tr rojo"></i>
+            <i class="forma cuarto tr azul tinta ida" data-orden="0"></i>
+            <i class="forma cuarto tr rojo tinta vuelta" data-orden="0"></i>
+          </div>
+        </div>
+        <div class="modulo crema" id="m11" style="left: 240px; top: 240px" data-giro="90" data-diag="2">
+          <div class="giro">
+            <i class="forma cuarto tl rojo"></i>
+            <i class="forma cuarto tl azul tinta ida" data-orden="1"></i>
+            <i class="forma cuarto tl rojo tinta vuelta" data-orden="1"></i>
+          </div>
+        </div>
+        <div class="modulo azul" id="m12" style="left: 480px; top: 240px" data-giro="90" data-diag="3">
+          <div class="giro">
+            <i class="forma barra v crema"></i>
+          </div>
+        </div>
+        <div class="modulo rojo" id="m13" style="left: 720px; top: 240px" data-giro="-90" data-diag="4">
+          <div class="giro">
+            <i class="forma cuarto bl crema"></i>
+          </div>
+        </div>
+        <div class="modulo azul" id="m20" style="left: 0px; top: 480px" data-giro="90" data-diag="2">
+          <div class="giro">
+            <i class="forma medio arriba amarillo"></i>
+          </div>
+        </div>
+        <div class="modulo negro" id="m21" style="left: 240px; top: 480px" data-giro="90" data-diag="3">
+          <div class="giro">
+            <i class="forma circulo crema"></i>
+          </div>
+        </div>
+        <div class="modulo amarillo" id="m22" style="left: 480px; top: 480px" data-giro="90" data-diag="4">
+          <div class="giro">
+            <i class="forma cuarto tl negro"></i>
+          </div>
+        </div>
+        <div class="modulo crema" id="m23" style="left: 720px; top: 480px" data-giro="90" data-diag="5">
+          <div class="giro">
+            <i class="forma barra h negro"></i>
+          </div>
+        </div>
+      </div>
+
+      <div id="rueda" class="clip" data-start="0" data-duration="6" data-track-index="2" data-layout-allow-overflow data-layout-ignore>
+        <div id="rueda-giro"><i></i></div>
+      </div>
+
+      <div id="bloque" class="clip" data-start="0" data-duration="6" data-track-index="3" data-layout-allow-overflow>
+        <div id="bloque-caja">
+          <div id="bloque-texto">
+            <div class="linea"><span>FORMA</span></div>
+            <div class="linea"><span>Y COLOR</span></div>
+          </div>
+        </div>
+      </div>
+
+      <p id="rotulo-estilo" class="clip rotulo" data-start="0" data-duration="6" data-track-index="4"><span>GEOMÉTRICO</span></p>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const modulos = Array.from(document.querySelectorAll('.modulo'));
+      const idas = Array.from(document.querySelectorAll('.tinta.ida'));
+      const vueltas = Array.from(document.querySelectorAll('.tinta.vuelta'));
+      const LLENO = 'circle(51% at 50% 50%)', VACIO = 'circle(0% at 50% 50%)';
+
+      // 0–0.6 s: la composición inicial, quieta.
+      // 1 · Ola de giros de 90° en diagonal (0.6–1.4 s).
+      modulos.forEach((m) => {
+        const giro = m.querySelector('.giro');
+        tl.fromTo(giro, { rotation: 0 }, { rotation: Number(m.dataset.giro), duration: 0.55, ease: 'power2.inOut' }, 0.6 + Number(m.dataset.diag) * 0.05);
+      });
+
+      // 2 · Rojo y azul intercambian lugar por pares (1.55–2.25 s): la tinta crece desde el centro de cada forma.
+      idas.forEach((t) => tl.fromTo(t, { clipPath: VACIO }, { clipPath: LLENO, duration: 0.45, ease: 'power2.inOut' }, 1.55 + Number(t.dataset.orden) * 0.08));
+
+      // 3 · El bloque negro entra sobre dos módulos y descubre el texto (2.35–3.0 s).
+      tl.fromTo('#bloque-caja', { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.5, ease: 'power4.inOut' }, 2.35);
+      tl.set('#bloque-texto', { opacity: 1 }, 2.5);
+      tl.fromTo('.linea span', { yPercent: 105 }, { yPercent: 0, duration: 0.42, ease: 'expo.out', stagger: 0.09 }, 2.55);
+
+      // 4 · Un círculo amarillo rueda sobre la fila de abajo, frena en el hueco del círculo grande
+      //     (con su cuarto inferior detrás del bloque), descansa y sale por la derecha (3.15–4.55 s).
+      const R = 240, CENTRO = 720, INI = -R - 40, FIN = 1920 + R + 20;
+      const grados = (d) => (d / R) * (180 / Math.PI);
+      tl.fromTo('#rueda', { x: INI - R }, { x: CENTRO - R, duration: 0.7, ease: 'power1.out' }, 3.15);
+      tl.fromTo('#rueda-giro', { rotation: -grados(CENTRO - INI) }, { rotation: 0, duration: 0.7, ease: 'power1.out' }, 3.15);
+      tl.to('#rueda', { x: FIN - R, duration: 0.55, ease: 'power1.in' }, 4.0);
+      tl.to('#rueda-giro', { rotation: grados(FIN - CENTRO), duration: 0.55, ease: 'power1.in' }, 4.0);
+
+      // 5 · Sale el texto, se recoge el bloque, vuelven los colores y los giros (4.35–5.57 s).
+      tl.to('.linea span', { yPercent: -105, duration: 0.22, ease: 'power3.in', stagger: 0.05 }, 4.35);
+      tl.to('#bloque-caja', { clipPath: 'inset(0% 0% 0% 100%)', duration: 0.32, ease: 'power3.in' }, 4.42);
+      tl.set('#bloque-texto', { opacity: 0 }, 4.74);
+      // El color original vuelve igual que se fue: otra tinta que crece desde el centro (al final se ve idéntico al segundo 0).
+      vueltas.forEach((t) => tl.fromTo(t, { clipPath: VACIO }, { clipPath: LLENO, duration: 0.42, ease: 'power2.inOut' }, 4.58 + (3 - Number(t.dataset.orden)) * 0.05));
+      // Ya en su color original y en pleno giro (no se nota), las tintas se vacían: desde aquí todo queda igual que en el segundo 0.
+      tl.set(idas.concat(vueltas), { clipPath: VACIO }, 5.2);
+      modulos.forEach((m) => {
+        const giro = m.querySelector('.giro');
+        tl.to(giro, { rotation: 0, duration: 0.5, ease: 'power2.inOut' }, 4.92 + (5 - Number(m.dataset.diag)) * 0.03);
+      });
+      // 5.57–6.0 s: la composición inicial otra vez, quieta.
+
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

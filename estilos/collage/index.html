@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del estilo «Collage de papel» de TAMO CREATOR. Ciclo de 6 s que se repite sin corte, animado «a dos» (12 fps). -->
+    <meta name="tamo:portada" content="3" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --papel: #e9e1d0;
+        --tinta: #151515;
+        --rojo: #e23b2e;
+        --kraft: #c8a77a;
+        --gris: #5c574c;
+        --display: 'Archivo Black', sans-serif;
+        --nota: 'Space Mono', monospace;
+        --mono: 'IBM Plex Mono', monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--papel); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; }
+      .capa { position: absolute; inset: 0; }
+
+      /* Papel crema con textura fija (feTurbulence): manchas grandes muy suaves y una fibra fina. */
+      #papel { background: var(--papel); }
+      #papel svg { position: absolute; inset: 0; }
+
+      /* Cada recorte proyecta una sombra que crece cuando la mano lo levanta (--alto: 0 pegado, 1 en el aire). */
+      .pieza {
+        position: absolute; --alto: 0; transform-origin: 50% 50%;
+        filter: drop-shadow(0 calc(2px + var(--alto) * 20px) calc(1.5px + var(--alto) * 16px) rgba(58, 42, 24, calc(0.36 - var(--alto) * 0.16)));
+      }
+      .pieza svg { display: block; overflow: visible; }
+      .pieza text { font-family: var(--display); }
+      .pieza > svg { position: absolute; left: 0; top: 0; }
+      .recorte { position: absolute; inset: 0; font-family: var(--display); text-align: center; white-space: nowrap; }
+      #nota { position: absolute; left: 72px; top: 524px; font: 400 28px/1 var(--nota); letter-spacing: 0.06em; color: var(--tinta); white-space: nowrap; }
+
+      .rotulo { position: absolute; font: 500 28px/1 var(--mono); letter-spacing: 0.14em; color: var(--gris); }
+      #rotulo-estilo { left: 96px; top: 84px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080">
+      <div id="papel" class="clip capa" data-start="0" data-duration="6" data-track-index="0" data-layout-ignore>
+        <svg width="1920" height="1080" viewBox="0 0 1920 1080" aria-hidden="true">
+          <defs>
+            <filter id="manchas" x="0" y="0" width="1920" height="1080" filterUnits="userSpaceOnUse">
+              <feTurbulence type="fractalNoise" baseFrequency="0.0035 0.006" numOctaves="3" seed="3" />
+              <feColorMatrix type="matrix" values="0 0 0 0 0.52  0 0 0 0 0.43  0 0 0 0 0.3  0 0 0 0.7 -0.3" />
+            </filter>
+            <filter id="fibra" x="0" y="0" width="1920" height="1080" filterUnits="userSpaceOnUse">
+              <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="8" />
+              <feColorMatrix type="matrix" values="0 0 0 0 0.36  0 0 0 0 0.29  0 0 0 0 0.2  0 0 0 0.85 -0.38" />
+            </filter>
+            <!-- Moteado del kraft: ruido de baja frecuencia recortado a la forma del papel; viaja con la pieza. -->
+            <filter id="kraft-grano" x="0" y="0" width="1224" height="604" filterUnits="userSpaceOnUse">
+              <feTurbulence type="fractalNoise" baseFrequency="0.016 0.04" numOctaves="3" seed="5" result="ruido" />
+              <feColorMatrix in="ruido" type="matrix" values="0 0 0 0 0.4  0 0 0 0 0.28  0 0 0 0 0.15  0 0 0 0.85 -0.3" result="mancha" />
+              <feComposite in="mancha" in2="SourceGraphic" operator="in" />
+            </filter>
+            <linearGradient id="kraft-luz" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#cfaf82" />
+              <stop offset="1" stop-color="#c19f72" />
+            </linearGradient>
+            <linearGradient id="cinta-vetas" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="rgb(236, 224, 188)" stop-opacity="0.86" />
+              <stop offset="0.5" stop-color="rgb(222, 207, 163)" stop-opacity="0.8" />
+              <stop offset="1" stop-color="rgb(234, 221, 184)" stop-opacity="0.86" />
+            </linearGradient>
+          </defs>
+          <rect width="1920" height="1080" filter="url(#manchas)" />
+          <rect width="1920" height="1080" filter="url(#fibra)" />
+        </svg>
+      </div>
+
+      <div id="mesa" class="clip capa" data-start="0" data-duration="6" data-track-index="1" aria-label="HECHO A MANO">
+      <div id="kraft" class="pieza" style="left:318px;top:286px;width:1224px;height:604px">
+        <svg width="1224" height="604" viewBox="0 0 1224 604" aria-hidden="true">
+          <polygon points="22,18 29.3,23.1 43.4,20.6 54.3,18.1 68.9,12.7 81.4,14.9 91.9,13.7 104.7,15.1 116.9,15.1 130.7,11.1 141.1,14.1 152.9,15.4 167.3,14.1 175.3,16.1 183.7,14.8 191.3,16.2 205.1,13.2 215.4,12.4 224.6,13.6 233.8,19.9 244.2,13.9 258.6,12.6 266.5,15.5 278.8,18.3 286.5,12.7 294,13.9 302.7,16.4 311.7,19.8 321.4,17.4 328.9,22.3 339.9,18.8 351.3,22.1 361.1,22.4 373,20.3 386.8,15.7 395.2,23.8 403.1,18.2 410.7,24.3 424.9,20.9 431.9,20.9 440.2,21.7 451.9,20.7 460.4,21 474.8,17.2 487.9,23.1 500,16.1 509.9,15.6 518.9,16 531.5,13.8 544.9,12.1 555.1,16.7 567.2,17.2 576.7,16.1 587.6,19.9 596.7,13 611.6,17.2 625.2,13.1 639.5,13.6 646.7,9.5 656.5,13.2 667.3,9.4 678.7,9.8 691.8,15.2 701.7,15.8 709.7,14.1 718.7,16.6 733.2,18.2 746.9,23.7 757.9,22.6 769.2,16.5 777.6,21.5 791.7,15.5 805.9,29 817.4,18.2 829.2,17.6 842.7,16.9 857.6,21 869.2,19.5 877,26.1 892,17.9 902.8,23 911.8,17.4 922.6,21.8 935.7,17.5 947.2,11.5 957.4,14.1 964.8,17.7 972,14.2 981.6,17.8 994.7,15.6 1004,15 1013.2,13.8 1026.8,16 1035,16.8 1046.7,17.3 1060.7,11.8 1075,12.3 1085.1,14.6 1097,19.1 1109.4,13.5 1124.1,16.1 1133.5,13.6 1142.5,13.4 1153.3,17 1161.2,26.2 1172.1,14.9 1181.1,17.1 1196,22.1 1207.3,22 1208.6,31.9 1213.8,46.8 1211.2,58.7 1207.3,68.6 1211,77 1211.3,91.9 1214.1,106.3 1210.7,114.4 1201.1,127.3 1210.4,142.1 1210.8,151.2 1207.7,161.9 1210.8,173.6 1210.7,185.3 1208.5,196.2 1212.9,211.1 1208.2,218.1 1207.4,232.3 1203.7,243.9 1204.1,254.1 1205.1,261.2 1203.3,275.6 1201.2,285.9 1205.7,300.7 1200.2,312.9 1202.6,321 1208.3,331.2 1204.6,343.9 1203.2,358.1 1205.3,366.9 1202.5,375.9 1206.2,384.3 1203.9,399.1 1199.7,410.2 1202.7,418.3 1204,432.6 1204.9,445.3 1205.6,453.4 1212.2,467.2 1207.6,478.1 1211.5,490.3 1207.1,500.1 1210.3,508.7 1215,522.9 1206.8,531.1 1208,539.1 1209.8,546.7 1209.1,556.6 1210.2,571 1202,581.8 1191.3,579.7 1176.4,584.2 1168.3,583.9 1156.7,579.9 1143.2,586.8 1129.5,588.9 1119.6,588.9 1109,589.4 1101.3,590.3 1089.7,587.5 1077.9,592.2 1069.9,579.9 1062.8,589.9 1048.2,588 1039.6,591.4 1025.6,585.7 1011.6,587.6 1000,586.4 990,590.8 977.4,590.7 966.3,592.7 958,593.8 945.3,586.9 931.7,588.7 918.6,582.8 907.4,586.1 897.4,583.1 886.8,582.8 872,582.4 862.6,582.9 853.6,583.3 845.1,583.3 833.9,584.5 822.2,590.1 810.2,585.5 799.3,584 791.4,583 778.7,582 770.1,580.2 760.5,584.6 752.3,578.8 737.4,576.9 722.7,584.6 709.4,585.3 695.6,588.8 681.7,589.6 673.5,588.4 659.4,590.3 650.6,591 638.8,589.4 625.8,590.2 612.5,588.7 604.9,585.2 592.2,591.6 584.6,587.7 570.5,593.4 558.8,589.9 545,592.2 532.2,591.5 521.7,591.6 509.9,592.1 498.4,589.3 488.7,589.3 479.6,583.9 468.9,586.8 454.2,586 439.3,581.2 430.1,584.1 420.3,584.9 409.9,588.8 398.9,584.5 384.1,582.9 376.6,587 369.3,581 359.9,575.5 348.1,584 339.2,584 330.2,582.8 322.7,582.1 314.5,582.2 302.1,579 290.7,580.2 278.3,587 263.8,583.9 249,586.9 236.5,585.4 226.8,582.9 218.6,589.7 204,587.4 190.7,588.1 179.3,584.4 171.8,588 161.3,590.2 152.4,589.8 140.2,588.5 128.2,592 115.2,596.1 102,595.8 93.1,590.8 82.1,591.4 73.9,589.4 61.1,591.3 51.1,585.3 41.4,589.3 27.7,588.4 18.2,582 23.8,570.2 22.3,559 24.4,546.3 24,533.4 26.3,525.8 20.2,517 18.5,503.1 16.6,495.1 16.4,481.5 13.8,472.4 15,462.3 11.1,451.2 16.4,438.7 14.7,425.9 15.4,417 18.1,407.7 15.8,394.5 15,385.1 12.9,376.3 13.1,367.2 14.7,359.7 15.3,349.6 20,336.9 8.5,327.6 8,317.6 9.1,305.4 11.4,298.3 13,286.9 15.3,276.9 15.5,269.5 16.4,255.8 14.7,241.3 20.6,227.8 17.9,218.5 19.4,209.2 16,195.1 18.5,183.7 20.8,170.9 20.5,160.6 19.8,151.4 21,141.9 24.9,129.8 25.1,116.2 21.1,107.3 23.9,99.6 23.7,89.4 23.6,75.3 22.1,62.7 18.3,50 19.4,39.7 16.8,27.9" fill="#efe6d3" />
+          <polygon points="22,24.9 29.3,28.4 43.4,24.2 54.3,25.5 68.9,19.2 81.4,19.2 91.9,20.8 104.7,18.6 116.9,22.4 130.7,17.1 141.1,18.7 152.9,18.8 167.3,20.3 175.3,19 183.7,18.8 191.3,20.9 205.1,20.3 215.4,16.5 224.6,19.3 233.8,23.4 244.2,19.5 258.6,16.9 266.5,18.1 278.8,21.7 286.5,20 294,20.8 302.7,22.6 311.7,22.4 321.4,24.9 328.9,29.7 339.9,23.9 351.3,25.5 361.1,25 373,23 386.8,21.9 395.2,26.8 403.1,23.4 410.7,27.3 424.9,23.9 431.9,25.6 440.2,26.7 451.9,27.7 460.4,25.7 474.8,24.5 487.9,30.1 500,22.1 509.9,18.6 518.9,21.1 531.5,17.4 544.9,18.4 555.1,23.5 567.2,21.9 576.7,20.2 587.6,22.8 596.7,18.4 611.6,21.8 625.2,19.6 639.5,19.3 646.7,15.3 656.5,16.4 667.3,15.1 678.7,16 691.8,19.6 701.7,18.4 709.7,21.4 718.7,19.2 733.2,23.2 746.9,26.6 757.9,26.4 769.2,23.1 777.6,24.3 791.7,22.6 805.9,32.3 817.4,23.1 829.2,24.7 842.7,24 857.6,27.5 869.2,25.9 877,29.3 892,24.9 902.8,26.2 911.8,24.7 922.6,26.2 935.7,24.9 947.2,18.9 957.4,19.7 964.8,20.9 972,19.4 981.6,20.5 994.7,19.5 1004,21.2 1013.2,18.2 1026.8,23.1 1035,21.1 1046.7,23.4 1060.7,19.3 1075,16.8 1085.1,18.6 1097,23.1 1109.4,17.1 1124.1,18.7 1133.5,17.5 1142.5,19.2 1153.3,21.1 1161.2,29.7 1172.1,22.2 1181.1,23.1 1196,25.9 1202.5,22 1204.6,31.9 1206.4,46.8 1207.5,58.7 1204,68.6 1206,77 1204.9,91.9 1206.7,106.3 1204.1,114.4 1198.4,127.3 1205.6,142.1 1206.2,151.2 1205,161.9 1204.4,173.6 1204.6,185.3 1204.3,196.2 1206.3,211.1 1203.5,218.1 1200.1,232.3 1199.4,243.9 1201.1,254.1 1199.2,261.2 1200,275.6 1196.3,285.9 1198.3,300.7 1197.6,312.9 1197.1,321 1201.9,331.2 1200.4,343.9 1199.3,358.1 1198.4,366.9 1197.2,375.9 1200.5,384.3 1197.6,399.1 1196.7,410.2 1196.2,418.3 1199,432.6 1201.5,445.3 1201.5,453.4 1206.4,467.2 1200.7,478.1 1205.4,490.3 1200.3,500.1 1205.6,508.7 1207.8,522.9 1203.4,531.1 1202.9,539.1 1203.9,546.7 1204.7,556.6 1206.2,571 1202,574.5 1191.3,575.1 1176.4,577.6 1168.3,578.8 1156.7,576.5 1143.2,580.3 1129.5,582.6 1119.6,582.2 1109,586.7 1101.3,585.8 1089.7,584.6 1077.9,587 1069.9,575.5 1062.8,586.3 1048.2,584.8 1039.6,585.1 1025.6,582.7 1011.6,583.7 1000,583.6 990,586 977.4,588 966.3,585.2 958,588.9 945.3,584.2 931.7,584.8 918.6,580.1 907.4,578.6 897.4,577.8 886.8,578.9 872,579.2 862.6,578.4 853.6,580.1 845.1,577.8 833.9,581.3 822.2,583.1 810.2,578.4 799.3,580.6 791.4,579.1 778.7,575.8 770.1,576.8 760.5,577.5 752.3,575 737.4,572.1 722.7,581.1 709.4,580.2 695.6,584.1 681.7,585.8 673.5,582.8 659.4,585.1 650.6,583.9 638.8,585.1 625.8,585 612.5,585.6 604.9,581.1 592.2,585.6 584.6,583.1 570.5,587 558.8,587.3 545,589 532.2,585.9 521.7,585.5 509.9,587.1 498.4,585.2 488.7,583 479.6,579.9 468.9,580.3 454.2,579.3 439.3,577.1 430.1,580.8 420.3,578.7 409.9,582.6 398.9,580.8 384.1,578.4 376.6,581.7 369.3,578.4 359.9,571.1 348.1,579.4 339.2,577.9 330.2,578.8 322.7,578.8 314.5,576.3 302.1,574.9 290.7,575.9 278.3,581.6 263.8,579.6 249,581.6 236.5,581.5 226.8,575.8 218.6,583 204,583.4 190.7,584.2 179.3,578.1 171.8,584.1 161.3,583.6 152.4,582.3 140.2,585.4 128.2,587.9 115.2,589.8 102,589.8 93.1,586.8 82.1,587.1 73.9,583.6 61.1,585.7 51.1,582.7 41.4,583.7 27.7,582.3 25.5,582 27.7,570.2 26.3,559 29,546.3 28.9,533.4 28.9,525.8 25.7,517 24.8,503.1 23.8,495.1 23.2,481.5 19.3,472.4 21.8,462.3 18.1,451.2 21.4,438.7 20.1,425.9 20.6,417 22.6,407.7 23.2,394.5 20.4,385.1 18.6,376.3 19.5,367.2 19.7,359.7 19.8,349.6 23.6,336.9 15.5,327.6 15.1,317.6 14.5,305.4 17.4,298.3 19,286.9 17.9,276.9 22.3,269.5 20.9,255.8 21.9,241.3 25.3,227.8 22.9,218.5 22.2,209.2 21.2,195.1 23.3,183.7 25.1,170.9 24.3,160.6 24.8,151.4 25.4,141.9 28.4,129.8 28.9,116.2 27.8,107.3 26.6,99.6 27,89.4 26.1,75.3 27.4,62.7 25.4,50 23.7,39.7 21,27.9" fill="url(#kraft-luz)" />
+          <polygon points="22,24.9 29.3,28.4 43.4,24.2 54.3,25.5 68.9,19.2 81.4,19.2 91.9,20.8 104.7,18.6 116.9,22.4 130.7,17.1 141.1,18.7 152.9,18.8 167.3,20.3 175.3,19 183.7,18.8 191.3,20.9 205.1,20.3 215.4,16.5 224.6,19.3 233.8,23.4 244.2,19.5 258.6,16.9 266.5,18.1 278.8,21.7 286.5,20 294,20.8 302.7,22.6 311.7,22.4 321.4,24.9 328.9,29.7 339.9,23.9 351.3,25.5 361.1,25 373,23 386.8,21.9 395.2,26.8 403.1,23.4 410.7,27.3 424.9,23.9 431.9,25.6 440.2,26.7 451.9,27.7 460.4,25.7 474.8,24.5 487.9,30.1 500,22.1 509.9,18.6 518.9,21.1 531.5,17.4 544.9,18.4 555.1,23.5 567.2,21.9 576.7,20.2 587.6,22.8 596.7,18.4 611.6,21.8 625.2,19.6 639.5,19.3 646.7,15.3 656.5,16.4 667.3,15.1 678.7,16 691.8,19.6 701.7,18.4 709.7,21.4 718.7,19.2 733.2,23.2 746.9,26.6 757.9,26.4 769.2,23.1 777.6,24.3 791.7,22.6 805.9,32.3 817.4,23.1 829.2,24.7 842.7,24 857.6,27.5 869.2,25.9 877,29.3 892,24.9 902.8,26.2 911.8,24.7 922.6,26.2 935.7,24.9 947.2,18.9 957.4,19.7 964.8,20.9 972,19.4 981.6,20.5 994.7,19.5 1004,21.2 1013.2,18.2 1026.8,23.1 1035,21.1 1046.7,23.4 1060.7,19.3 1075,16.8 1085.1,18.6 1097,23.1 1109.4,17.1 1124.1,18.7 1133.5,17.5 1142.5,19.2 1153.3,21.1 1161.2,29.7 1172.1,22.2 1181.1,23.1 1196,25.9 1202.5,22 1204.6,31.9 1206.4,46.8 1207.5,58.7 1204,68.6 1206,77 1204.9,91.9 1206.7,106.3 1204.1,114.4 1198.4,127.3 1205.6,142.1 1206.2,151.2 1205,161.9 1204.4,173.6 1204.6,185.3 1204.3,196.2 1206.3,211.1 1203.5,218.1 1200.1,232.3 1199.4,243.9 1201.1,254.1 1199.2,261.2 1200,275.6 1196.3,285.9 1198.3,300.7 1197.6,312.9 1197.1,321 1201.9,331.2 1200.4,343.9 1199.3,358.1 1198.4,366.9 1197.2,375.9 1200.5,384.3 1197.6,399.1 1196.7,410.2 1196.2,418.3 1199,432.6 1201.5,445.3 1201.5,453.4 1206.4,467.2 1200.7,478.1 1205.4,490.3 1200.3,500.1 1205.6,508.7 1207.8,522.9 1203.4,531.1 1202.9,539.1 1203.9,546.7 1204.7,556.6 1206.2,571 1202,574.5 1191.3,575.1 1176.4,577.6 1168.3,578.8 1156.7,576.5 1143.2,580.3 1129.5,582.6 1119.6,582.2 1109,586.7 1101.3,585.8 1089.7,584.6 1077.9,587 1069.9,575.5 1062.8,586.3 1048.2,584.8 1039.6,585.1 1025.6,582.7 1011.6,583.7 1000,583.6 990,586 977.4,588 966.3,585.2 958,588.9 945.3,584.2 931.7,584.8 918.6,580.1 907.4,578.6 897.4,577.8 886.8,578.9 872,579.2 862.6,578.4 853.6,580.1 845.1,577.8 833.9,581.3 822.2,583.1 810.2,578.4 799.3,580.6 791.4,579.1 778.7,575.8 770.1,576.8 760.5,577.5 752.3,575 737.4,572.1 722.7,581.1 709.4,580.2 695.6,584.1 681.7,585.8 673.5,582.8 659.4,585.1 650.6,583.9 638.8,585.1 625.8,585 612.5,585.6 604.9,581.1 592.2,585.6 584.6,583.1 570.5,587 558.8,587.3 545,589 532.2,585.9 521.7,585.5 509.9,587.1 498.4,585.2 488.7,583 479.6,579.9 468.9,580.3 454.2,579.3 439.3,577.1 430.1,580.8 420.3,578.7 409.9,582.6 398.9,580.8 384.1,578.4 376.6,581.7 369.3,578.4 359.9,571.1 348.1,579.4 339.2,577.9 330.2,578.8 322.7,578.8 314.5,576.3 302.1,574.9 290.7,575.9 278.3,581.6 263.8,579.6 249,581.6 236.5,581.5 226.8,575.8 218.6,583 204,583.4 190.7,584.2 179.3,578.1 171.8,584.1 161.3,583.6 152.4,582.3 140.2,585.4 128.2,587.9 115.2,589.8 102,589.8 93.1,586.8 82.1,587.1 73.9,583.6 61.1,585.7 51.1,582.7 41.4,583.7 27.7,582.3 25.5,582 27.7,570.2 26.3,559 29,546.3 28.9,533.4 28.9,525.8 25.7,517 24.8,503.1 23.8,495.1 23.2,481.5 19.3,472.4 21.8,462.3 18.1,451.2 21.4,438.7 20.1,425.9 20.6,417 22.6,407.7 23.2,394.5 20.4,385.1 18.6,376.3 19.5,367.2 19.7,359.7 19.8,349.6 23.6,336.9 15.5,327.6 15.1,317.6 14.5,305.4 17.4,298.3 19,286.9 17.9,276.9 22.3,269.5 20.9,255.8 21.9,241.3 25.3,227.8 22.9,218.5 22.2,209.2 21.2,195.1 23.3,183.7 25.1,170.9 24.3,160.6 24.8,151.4 25.4,141.9 28.4,129.8 28.9,116.2 27.8,107.3 26.6,99.6 27,89.4 26.1,75.3 27.4,62.7 25.4,50 23.7,39.7 21,27.9" fill="#000" filter="url(#kraft-grano)" />
+        </svg>
+        <p id="nota">TIJERAS · PAPEL · PEGAMENTO</p>
+      </div>
+      <div id="letra-1" class="pieza letra" data-layout-allow-overflow style="left:430px;top:368px;width:195px;height:180px">
+        <div class="recorte" style="background-color:#151515;color:#e9e1d0;font-size:176px;line-height:173.8px;clip-path:polygon(7.8px 7.2px, 183.2px 9.9px, 186.7px 166.5px, 11.7px 166.2px)">H</div>
+      </div>
+      <div id="letra-2" class="pieza letra" data-layout-allow-overflow style="left:623px;top:389px;width:149px;height:162px">
+        <div class="recorte" style="background-color:#fbf8f2;color:#e23b2e;font-size:150px;line-height:156.8px;padding-right:4.2px;clip-path:polygon(9.8px 14.4px, 88.7px 12.5px, 139.4px 6.8px, 136.7px 149.4px, 12.7px 154.9px)">E</div>
+      </div>
+      <div id="letra-3" class="pieza letra" data-layout-allow-overflow style="left:768px;top:349.5px;width:197px;height:201px">
+        <div class="recorte" style="background-color:#e23b2e;color:#fbf8f2;font-size:186px;line-height:194.5px;clip-path:polygon(6.3px 9.1px, 184.8px 11.2px, 190.2px 194.3px, 12.1px 190.7px)">C</div>
+      </div>
+      <div id="letra-4" class="pieza letra" data-layout-allow-overflow style="left:956px;top:377.5px;width:173px;height:173px">
+        <div class="recorte" style="background-color:#e9e1d0;color:#151515;font-size:158px;line-height:167.5px;clip-path:polygon(11.1px 7.3px, 160.8px 15.4px, 160px 157.8px, 7.1px 157.4px)">H</div>
+      </div>
+      <div id="letra-5" class="pieza letra" data-layout-allow-overflow style="left:1117px;top:363px;width:200px;height:182px">
+        <div class="recorte" style="background-color:#151515;color:#e23b2e;font-size:170px;line-height:176.1px;clip-path:polygon(12.5px 14.6px, 192px 8.9px, 189.8px 70.4px, 191.8px 169.6px, 10.8px 167.1px)">O</div>
+      </div>
+      <div id="letra-6" class="pieza letra" data-layout-allow-overflow style="left:498px;top:572px;width:203px;height:180px">
+        <div class="recorte" style="background-color:#e23b2e;color:#fffaf0;font-size:172px;line-height:174px;padding-right:0.2px;clip-path:polygon(12px 13.6px, 189.4px 15.7px, 189.6px 167.9px, 12.6px 166px)">A</div>
+      </div>
+      <div id="letra-7" class="pieza letra" data-layout-allow-overflow style="left:752px;top:592.5px;width:193px;height:167px">
+        <div class="recorte" style="background-color:#fbf8f2;color:#151515;font-size:160px;line-height:161.4px;clip-path:polygon(12.8px 10.8px, 185.5px 8.8px, 179.8px 154.3px, 96.3px 151.7px, 6.4px 154.2px)">M</div>
+      </div>
+      <div id="letra-8" class="pieza letra" data-layout-allow-overflow style="left:930px;top:561.5px;width:209px;height:193px">
+        <svg width="209" height="193" viewBox="0 0 209 193" aria-hidden="true"><polygon points="8.9,5.5 203.6,9.8 197.7,187 6,190.4" fill="#efe6d3" /></svg>
+        <div class="recorte" style="background-color:#c8a77a;color:#151515;font-size:180px;line-height:186.7px;padding-right:0.2px;clip-path:polygon(11.4px 9.2px, 201px 13.7px, 194.9px 181.8px, 10.1px 185.7px)">A</div>
+      </div>
+      <div id="letra-9" class="pieza letra" data-layout-allow-overflow style="left:1134px;top:598.5px;width:165px;height:159px">
+        <div class="recorte" style="background-color:#151515;color:#e9e1d0;font-size:150px;line-height:153.8px;clip-path:polygon(6.5px 7.4px, 156.4px 6.4px, 152.9px 146.3px, 7.4px 147.6px)">N</div>
+      </div>
+      <div id="letra-10" class="pieza letra" data-layout-allow-overflow style="left:1287px;top:573px;width:197px;height:186px">
+        <div class="recorte" style="background-color:#e9e1d0;color:#e23b2e;font-size:176px;line-height:179.8px;clip-path:polygon(8px 12.4px, 69.7px 14.6px, 190.6px 12.9px, 189.4px 175.3px, 8.1px 170.4px)">O</div>
+      </div>
+      <div id="cinta-1" class="pieza cinta" style="left:184px;top:300px;width:300px;height:64px">
+        <svg width="300" height="64" viewBox="0 0 300 64" aria-hidden="true"><polygon points="1,0 8.1,8 1.2,16 8.2,24 1.7,32 8.1,40 0.2,48 8.1,56 1.2,64 298.9,64 292,56 299.7,48 291.8,40 299.3,32 292.4,24 298.3,16 291.4,8 298.6,0" fill="url(#cinta-vetas)" stroke="rgba(150, 122, 74, 0.28)" stroke-width="1" /><path d="M14 21.8 L282 19.2" stroke="rgba(255, 252, 240, 0.5)" stroke-width="1.4" /><path d="M20 42.2 L288 45.4" stroke="rgba(140, 112, 66, 0.16)" stroke-width="1.6" /></svg>
+      </div>
+      <div id="cinta-2" class="pieza cinta" style="left:1383px;top:815px;width:286px;height:62px">
+        <svg width="286" height="62" viewBox="0 0 286 62" aria-hidden="true"><polygon points="0.2,0 7.1,7.8 1.3,15.5 7.6,23.3 0.6,31 7.4,38.8 1,46.5 8.9,54.3 1.7,62 284,62 278.4,54.3 284.4,46.5 277.2,38.8 286,31 278.7,23.3 284.9,15.5 278.5,7.8 284.1,0" fill="url(#cinta-vetas)" stroke="rgba(150, 122, 74, 0.28)" stroke-width="1" /><path d="M14 21.1 L268 18.6" stroke="rgba(255, 252, 240, 0.5)" stroke-width="1.4" /><path d="M20 40.9 L274 44" stroke="rgba(140, 112, 66, 0.16)" stroke-width="1.6" /></svg>
+      </div>
+      <div id="sello" class="pieza" style="left:1343px;top:177px;width:270px;height:270px">
+        <svg width="270" height="270" viewBox="0 0 270 270" aria-hidden="true">
+          <circle cx="135" cy="135" r="131" fill="#e23b2e" />
+          <circle cx="135" cy="135" r="115" fill="none" stroke="#fffaf0" stroke-width="3" stroke-dasharray="9 7" opacity="0.85" />
+          <text x="135" y="148.8" font-size="40" letter-spacing="1" text-anchor="middle" fill="#fffaf0">¡NUEVO!</text>
+        </svg>
+      </div>
+      </div>
+
+      <p id="rotulo-estilo" class="clip rotulo" data-start="0" data-duration="6" data-track-index="2">COLLAGE DE PAPEL</p>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // Todo se mueve «a dos»: el tiempo se cuantiza a pasos de 1/12 s (12 fps).
+      // El +0.1 deja 8 ms de margen para que ningún cuadro de 30 fps caiga justo en el borde de un paso.
+      const PASOS_POR_SEGUNDO = 12, PASOS = 72;
+      const pasoDe = (t) => Math.floor(t * PASOS_POR_SEGUNDO + 0.1);
+
+      // Temblor de stop-motion con semilla: en cada paso cada pieza se reacomoda un poco (±1.5 px, ±0.6°).
+      function mulberry32(a) {
+        return function () {
+          a |= 0; a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      function temblor(i, k) {
+        const r = mulberry32((i + 1) * 92821 + (k % PASOS) * 68917);
+        return [(r() * 2 - 1) * 1.5, (r() * 2 - 1) * 1.5, (r() * 2 - 1) * 0.6];
+      }
+
+      // Poses relativas al lugar final de cada pieza: x, y (px), r (grados), s (escala), l (altura sobre la mesa).
+      const QUIETA = { x: 0, y: 0, r: 0, s: 1, l: 0 };
+      const OCULTA = { x: 0, y: 0, r: 0, s: 0, l: 0 };
+      // El kraft entra de un salto desde abajo a la izquierda, se pasa un poco y se asienta (4 pasos ≈ 0.33 s).
+      const ENTRADA_KRAFT = [
+        { x: -260, y: 470, r: -12, s: 1.06, l: 1 },
+        { x: -70, y: 120, r: -4.5, s: 1.03, l: 0.7 },
+        { x: 12, y: -16, r: 1.2, s: 1.006, l: 0.35 },
+        { x: -3, y: 4, r: -0.4, s: 0.998, l: 0.12 },
+      ];
+      const SALIDA_KRAFT = [
+        { x: 0, y: -12, r: -1, s: 1.02, l: 0.5 },
+        { x: 140, y: 280, r: 5, s: 1.04, l: 0.9 },
+        { x: 420, y: 820, r: 13, s: 1.06, l: 1 },
+      ];
+      // Cada letra cae de la mano, aplasta un poco al tocar y se asienta (3 pasos = 0.25 s).
+      const entradaLetra = (g) => [
+        { x: 10 * g, y: -26, r: 10 * g, s: 1.24, l: 1 },
+        { x: 2 * g, y: -6, r: -3 * g, s: 1.06, l: 0.55 },
+        { x: 0, y: 2, r: 1 * g, s: 0.97, l: 0.12 },
+      ];
+      // Al salir se levanta y sale disparada hacia afuera (2 pasos: la salida dura menos que la entrada).
+      const salidaLetra = (vx, vy, g) => [
+        { x: vx * 0.1, y: vy * 0.1 - 14, r: 5 * g, s: 1.08, l: 0.8 },
+        { x: vx, y: vy, r: 16 * g, s: 1.12, l: 1 },
+      ];
+      // La cinta se estampa: llega grande y en el aire, y al siguiente paso ya está pegada.
+      const ENTRADA_CINTA = [
+        { x: -36, y: -24, r: -7, s: 1.2, l: 0.9 },
+        { x: 2, y: 2, r: 1.2, s: 0.98, l: 0.2 },
+      ];
+      const salidaCinta = (vx) => [
+        { x: 6, y: -18, r: 4, s: 1.06, l: 0.6 },
+        { x: vx, y: -420, r: 30, s: 1.1, l: 1 },
+      ];
+      // El sello entra girando a saltos y se pasa un poco antes de quedarse.
+      const ENTRADA_SELLO = [
+        { x: 0, y: 0, r: -150, s: 0.55, l: 1 },
+        { x: 0, y: -10, r: -72, s: 1.2, l: 0.85 },
+        { x: 0, y: -4, r: -16, s: 1.07, l: 0.45 },
+        { x: 0, y: 1, r: 7, s: 0.96, l: 0.12 },
+        { x: 0, y: 0, r: -2.5, s: 1.015, l: 0.04 },
+      ];
+      const SALIDA_SELLO = [
+        { x: 0, y: -10, r: 24, s: 1.1, l: 0.6 },
+        { x: 160, y: -160, r: 130, s: 0.75, l: 1 },
+        { x: 260, y: -260, r: 220, s: 0.35, l: 1 },
+      ];
+
+      // Guion en pasos de 1/12 s: kraft 0–0.5 s, letras 0.4–1.6 s, cintas 1.6–2.0 s, sello 2.0–2.4 s,
+      // quietas con temblor hasta 4.6 s y salen en orden inverso hasta 5.5 s; el papel queda vacío al final.
+      const PIEZAS = [
+    { el: '#kraft', giro: -2.5, entra: 1, entrada: ENTRADA_KRAFT, sale: 64, salida: SALIDA_KRAFT },
+    { el: '#letra-1', giro: -6, entra: 5, entrada: entradaLetra(1), sale: 62, salida: salidaLetra(-856, -397, 1) },
+    { el: '#letra-2', giro: 4, entra: 6, entrada: entradaLetra(-1), sale: 62, salida: salidaLetra(-803, -527, -1) },
+    { el: '#letra-3', giro: -3, entra: 7, entrada: entradaLetra(1), sale: 61, salida: salidaLetra(-376, -938, 1) },
+    { el: '#letra-4', giro: 7, entra: 8, entrada: entradaLetra(-1), sale: 61, salida: salidaLetra(605, -787, -1) },
+    { el: '#letra-5', giro: -5, entra: 9, entrada: entradaLetra(1), sale: 60, salida: salidaLetra(815, -501, 1) },
+    { el: '#letra-6', giro: 5, entra: 11, entrada: entradaLetra(-1), sale: 60, salida: salidaLetra(-878, 77, -1) },
+    { el: '#letra-7', giro: -4, entra: 13, entrada: entradaLetra(1), sale: 59, salida: salidaLetra(-612, 540, 1) },
+    { el: '#letra-8', giro: 3, entra: 14, entrada: entradaLetra(-1), sale: 59, salida: salidaLetra(748, 381, -1) },
+    { el: '#letra-9', giro: -7, entra: 15, entrada: entradaLetra(1), sale: 58, salida: salidaLetra(859, 150, 1) },
+    { el: '#letra-10', giro: 6, entra: 16, entrada: entradaLetra(-1), sale: 58, salida: salidaLetra(887, 32, -1) },
+    { el: '#cinta-1', giro: -44, entra: 19, entrada: ENTRADA_CINTA, sale: 57, salida: salidaCinta(-560) },
+    { el: '#cinta-2', giro: -40, entra: 21, entrada: ENTRADA_CINTA, sale: 56, salida: salidaCinta(560) },
+    { el: '#sello', giro: 12, entra: 24, entrada: ENTRADA_SELLO, sale: 55, salida: SALIDA_SELLO }
+      ];
+
+      function pose(p, i, k) {
+        let q;
+        if (k < p.entra) return OCULTA;
+        if (k < p.entra + p.entrada.length) q = p.entrada[k - p.entra];
+        else if (k < p.sale) q = QUIETA;
+        else if (k < p.sale + p.salida.length) q = p.salida[k - p.sale];
+        else return OCULTA;
+        const [tx, ty, tr] = temblor(i, k);
+        return { x: q.x + tx, y: q.y + ty, r: p.giro + q.r + tr, s: q.s, l: q.l };
+      }
+
+      // Cada propiedad es un tween de 0 a 1 que dura todo el ciclo y cuyo «ease» devuelve el valor exacto del paso:
+      // GSAP nunca interpola entre pasos y cada cuadro depende solo del tiempo.
+      const PROPIEDADES = [['x', 'x'], ['y', 'y'], ['rotation', 'r'], ['scale', 's'], ['--alto', 'l']];
+      PIEZAS.forEach((p, i) => {
+        for (const [prop, clave] of PROPIEDADES) {
+          tl.fromTo(p.el, { [prop]: 0 }, { [prop]: 1, duration: 6, ease: (u) => pose(p, i, pasoDe(u * 6))[clave] }, 0);
+        }
+      });
+
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

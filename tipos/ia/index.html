@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del tipo «Full IA generativa» de TAMO CREATOR.
+         La toma completa se generó con IA (MAGI-2, en Higgsfield) a partir del prompt que se lee abajo. -->
+    <meta name="tamo:portada" content="2.8" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root { --negro: #0c0d0b; --carbon: #1b1d1a; --ambar: #ffb700; --crema: #fff8ef; --mono: 'IBM Plex Mono', monospace; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--negro); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: var(--mono); color: var(--crema); }
+      #toma { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .capa { position: absolute; inset: 0; }
+      .etq { position: absolute; left: 96px; top: 84px; }
+      .etq span { display: block; padding: 17px 24px 15px; font: 600 44px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; background: var(--ambar); color: var(--carbon); }
+      #prompt { position: absolute; left: 0; right: 0; bottom: 0; height: 320px; }
+      #prompt .fondo { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(12, 13, 11, 0.86) 0%, rgba(12, 13, 11, 0.6) 62%, rgba(12, 13, 11, 0) 100%); }
+      /* Dos renglones grandes: la tarjeta de la app mide la quinta parte y aun así se alcanza a leer. */
+      #prompt p { position: absolute; left: 96px; font: 500 50px/1 var(--mono); letter-spacing: 0.02em; white-space: nowrap; }
+      #prompt .uno { bottom: 140px; }
+      #prompt .dos { bottom: 66px; }
+      #prompt .dos b { visibility: hidden; }
+      #prompt b { font-weight: 600; color: var(--ambar); margin-right: 18px; }
+      #prompt .texto { display: inline-block; vertical-align: bottom; }
+      #velo i { position: absolute; inset: 0; background: var(--negro); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="5" data-width="1920" data-height="1080">
+      <video id="toma" class="clip" data-start="0" data-duration="5" data-track-index="0" muted playsinline src="assets/dunas.mp4"></video>
+
+      <p id="etq" class="clip etq" data-start="0" data-duration="5" data-track-index="1"><span>Toma generada con IA</span></p>
+      <div id="prompt" class="clip" data-start="0" data-duration="5" data-track-index="2">
+        <div class="fondo"></div>
+        <p class="uno"><b>PROMPT ›</b><span class="texto" id="escrito-1">toma aérea sobre dunas al atardecer,</span></p>
+        <p class="dos"><b>PROMPT ›</b><span class="texto" id="escrito-2">un viajero camina por la cresta</span></p>
+      </div>
+
+      <div id="velo" class="clip capa" data-start="0" data-duration="5" data-track-index="3"><i></i></div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      // Entra y sale por negro: la tarjeta lo repite sin que se note el salto de la toma.
+      tl.fromTo('#velo i', { opacity: 1 }, { opacity: 0, duration: 0.35, ease: 'power2.out' }, 0);
+      tl.fromTo('#etq span', { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.4, ease: 'power3.out' }, 0.35);
+      // El prompt se escribe letra por letra: así se pide una toma.
+      tl.fromTo('#prompt .fondo', { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power2.out' }, 0.4);
+      tl.fromTo('#prompt .uno b', { opacity: 0 }, { opacity: 1, duration: 0.15, ease: 'none' }, 0.5);
+      tl.fromTo('#escrito-1', { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.9, ease: 'steps(36)' }, 0.65);
+      tl.fromTo('#escrito-2', { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.78, ease: 'steps(31)' }, 1.55);
+      tl.to('#etq span, #prompt p, #prompt .fondo', { opacity: 0, duration: 0.25, ease: 'power2.in' }, 4.4);
+      tl.to('#velo i', { opacity: 1, duration: 0.32, ease: 'power2.in' }, 4.68);
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

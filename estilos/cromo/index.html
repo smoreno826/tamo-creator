@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del estilo «Cromo Y2K» de TAMO CREATOR. Ciclo de 6 s que se repite sin corte. -->
+    <meta name="tamo:portada" content="1.2" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --fondo: #0a0a12;
+        --plata: #d9e1ea;
+        --lila: #b18cff;
+        --gris: #8d90a3;
+        --display: 'Archivo Black', sans-serif;
+        --mono: 'IBM Plex Mono', monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--fondo); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; color: var(--plata); }
+      .capa { position: absolute; inset: 0; }
+
+      /* Fondo: negro azulado con un resplandor lila muy tenue detrás de la palabra. */
+      #fondo {
+        background:
+          radial-gradient(ellipse 760px 520px at 50% 46%, rgba(177, 140, 255, 0.17) 0%, rgba(177, 140, 255, 0.07) 45%, rgba(177, 140, 255, 0) 100%),
+          var(--fondo);
+      }
+
+      /* Escenario 3D: la palabra y el anillo giran con el mismo ángulo; el anillo vive 280 px más atrás (paralaje).
+         La palabra gira como una capa plana porque background-clip: text no se pinta dentro de preserve-3d. */
+      #escena { perspective: 2200px; perspective-origin: 960px 500px; }
+      #orbita { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-style: preserve-3d; transform-origin: 960px 500px; }
+      #marca { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 960px 500px; }
+
+      #anillo-z { position: absolute; left: 520px; top: 60px; width: 880px; height: 880px; transform: translateZ(-280px); filter: drop-shadow(0 0 14px rgba(177, 140, 255, 0.35)); }
+      #anillo {
+        width: 100%; height: 100%; border-radius: 50%;
+        background: conic-gradient(from 0deg,
+          #ffffff 0deg, #c9d2de 22deg, #5d6375 52deg, #23232f 80deg, #8e96a8 112deg, #f4f7fb 138deg,
+          #b18cff 172deg, #4a4066 206deg, #1c1c27 236deg, #aab3c3 268deg, #ffffff 292deg, #6f7789 326deg, #ffffff 360deg);
+        -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
+        mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
+      }
+      /* Viñeta suave: oscurece las esquinas para llevar la mirada al centro. */
+      #vineta { background: radial-gradient(ellipse 1250px 820px at 50% 47%, rgba(5, 5, 10, 0) 55%, rgba(5, 5, 10, 0.55) 100%); }
+
+      #palabra-grupo { position: absolute; left: -8px; top: 350px; width: 1920px; display: grid; justify-content: center; }
+      /* Todas las capas posicionadas: así se pintan en el orden del documento (el halo con filtro y el canto desplazado no tapan la cara). */
+      .capa-texto {
+        position: relative;
+        grid-area: 1 / 1;
+        font: 300px/1 var(--display);
+        letter-spacing: 0.01em;
+        white-space: nowrap;
+        text-align: center;
+      }
+      /* Resplandor lila detrás del metal. */
+      .halo { color: var(--lila); opacity: 0.32; filter: blur(34px); }
+      /* Silueta oscura que separa las letras (y su canto) del anillo. */
+      .silueta { top: 6px; color: #05050a; -webkit-text-stroke: 24px #05050a; }
+      /* Canto: el grosor del metal, seis copias de 2 px que se oscurecen hacia abajo. */
+      .canto { color: var(--c); }
+      /* Cara: cromo de varias paradas (claro → gris → banda oscura en el horizonte → claro → tinte lila) y un filo de luz. */
+      /* Las mayúsculas ocupan del 17.5 % al 86 % de la caja (Archivo Black a 300 px); el horizonte cae al 56 %. */
+      .cara {
+        background: linear-gradient(180deg,
+          #ffffff 17.5%, #f1f4f8 24%, #c0c8d5 32%, #eef2f7 37.6%, #b3bbca 41%, #6b7286 49%, #2b2f3f 53.6%,
+          #0b0c14 55.4%, #1d1f2d 56.7%, #f0f3f8 57.5%, #ffffff 62.5%, #e3d9fb 69%, #b996ff 76%, #7c5bd6 82%, #45307f 86%);
+        -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+        -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.62);
+      }
+      /* Reflejo: una banda diagonal que cruza las letras moviendo background-position. */
+      .reflejo {
+        background-image: linear-gradient(110deg,
+          rgba(255, 255, 255, 0) 38%, rgba(214, 196, 255, 0.28) 42.5%, rgba(255, 255, 255, 0.92) 46.4%, #ffffff 47.6%,
+          #ffffff 48.6%, rgba(255, 255, 255, 0.9) 49.8%, rgba(214, 196, 255, 0.26) 53.5%, rgba(255, 255, 255, 0) 56%,
+          rgba(255, 255, 255, 0) 58.6%, rgba(255, 255, 255, 0.9) 59.4%, rgba(255, 255, 255, 0) 60.4%);
+        background-size: 300% 100%; background-repeat: no-repeat; background-position: 100% 0%;
+        -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+      }
+
+      #linea { position: absolute; left: 0; top: 668px; width: 1920px; display: flex; justify-content: center; align-items: center; gap: 30px; }
+      #linea i { display: block; width: 84px; height: 2px; background: linear-gradient(90deg, rgba(177, 140, 255, 0), var(--lila)); }
+      #linea i:last-child { background: linear-gradient(90deg, var(--lila), rgba(177, 140, 255, 0)); }
+      #linea span { font: 500 30px/1 var(--mono); letter-spacing: 0.42em; padding-left: 0.42em; color: var(--plata); }
+
+      /* Destellos de cuatro puntas: duran 3 cuadros. */
+      .chispa { position: absolute; width: var(--d); height: var(--d); margin: calc(var(--d) * -0.5) 0 0 calc(var(--d) * -0.5); overflow: visible; }
+
+      .rotulo { position: absolute; font: 500 28px/1 var(--mono); letter-spacing: 0.14em; color: var(--gris); }
+      #rotulo-estilo { left: 96px; top: 84px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080">
+      <div id="fondo" class="clip capa" data-start="0" data-duration="6" data-track-index="0"><div id="vineta" class="capa"></div></div>
+
+      <div id="escena" class="clip capa" data-start="0" data-duration="6" data-track-index="1">
+        <div id="orbita" data-layout-ignore>
+          <div id="anillo-z"><div id="anillo"></div></div>
+        </div>
+        <div id="marca">
+          <div id="palabra-grupo">
+            <div class="capa-texto halo" aria-hidden="true" data-layout-ignore>BRILLA</div>
+            <div class="capa-texto silueta" aria-hidden="true" data-layout-ignore>BRILLA</div>
+            <div class="capa-texto canto" style="top:12px;--c:#221d3c" aria-hidden="true" data-layout-ignore>BRILLA</div>
+            <div class="capa-texto canto" style="top:10px;--c:#312a54" aria-hidden="true" data-layout-ignore>BRILLA</div>
+            <div class="capa-texto canto" style="top:8px;--c:#41386c" aria-hidden="true" data-layout-ignore>BRILLA</div>
+            <div class="capa-texto canto" style="top:6px;--c:#534884" aria-hidden="true" data-layout-ignore>BRILLA</div>
+            <div class="capa-texto canto" style="top:4px;--c:#66599c" aria-hidden="true" data-layout-ignore>BRILLA</div>
+            <div class="capa-texto canto" style="top:2px;--c:#7a6cb3" aria-hidden="true" data-layout-ignore>BRILLA</div>
+            <div class="capa-texto cara" id="palabra">BRILLA</div>
+            <div class="capa-texto reflejo" id="reflejo" aria-hidden="true" data-layout-ignore>BRILLA</div>
+          </div>
+          <div id="linea"><i></i><span>COLECCIÓN 2K</span><i></i></div>
+        </div>
+      </div>
+
+      <div id="chispas" class="clip capa" data-start="0" data-duration="6" data-track-index="2" data-layout-ignore>
+        <svg width="0" height="0" style="position:absolute">
+          <defs>
+            <radialGradient id="halo-chispa">
+              <stop offset="0" stop-color="#ffffff" stop-opacity="0.95" />
+              <stop offset="0.28" stop-color="#d9c8ff" stop-opacity="0.5" />
+              <stop offset="1" stop-color="#b18cff" stop-opacity="0" />
+            </radialGradient>
+            <g id="estrella">
+              <circle r="46" fill="url(#halo-chispa)" />
+              <path d="M0,-100 C5,-16 16,-5 100,0 C16,5 5,16 0,100 C-5,16 -16,5 -100,0 C-16,-5 -5,-16 0,-100Z" fill="#fff" />
+            </g>
+          </defs>
+        </svg>
+        <svg class="chispa" id="ch-1" viewBox="-100 -100 200 200" style="left:907px;top:402px;--d:150px"><use href="#estrella" /></svg>
+        <svg class="chispa" id="ch-1b" viewBox="-100 -100 200 200" style="left:962px;top:350px;--d:62px"><use href="#estrella" /></svg>
+        <svg class="chispa" id="ch-2" viewBox="-100 -100 200 200" style="left:1205px;top:234px;--d:120px"><use href="#estrella" /></svg>
+        <svg class="chispa" id="ch-3" viewBox="-100 -100 200 200" style="left:1450px;top:404px;--d:110px"><use href="#estrella" /></svg>
+        <svg class="chispa" id="ch-4" viewBox="-100 -100 200 200" style="left:600px;top:810px;--d:84px"><use href="#estrella" /></svg>
+        <svg class="chispa" id="ch-5" viewBox="-100 -100 200 200" style="left:612px;top:400px;--d:120px"><use href="#estrella" /></svg>
+        <svg class="chispa" id="ch-6" viewBox="-100 -100 200 200" style="left:402px;top:600px;--d:90px"><use href="#estrella" /></svg>
+      </div>
+
+      <p id="rotulo-estilo" class="clip rotulo" data-start="0" data-duration="6" data-track-index="3">CROMO Y2K</p>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // 1 · Giro en 3D: −14° → +14° → −14° con curva de seno; el ciclo cierra sin salto.
+      const giro = ['#orbita', '#marca'];
+      tl.fromTo(giro, { rotationY: -14 }, { rotationY: 14, duration: 3, ease: 'sine.inOut' }, 0);
+      tl.fromTo(giro, { rotationY: 14 }, { rotationY: -14, duration: 3, ease: 'sine.inOut', immediateRender: false }, 3);
+
+      // 2 · El anillo da una vuelta exacta en 6 s, a velocidad constante.
+      tl.fromTo('#anillo', { rotation: 0 }, { rotation: 360, duration: 6, ease: 'none' }, 0);
+
+      // 3 · Dos reflejos de 0.8 s; cada uno corre en el sentido del giro.
+      tl.fromTo('#reflejo', { backgroundPosition: '100% 0%' }, { backgroundPosition: '0% 0%', duration: 0.8, ease: 'power2.inOut' }, 0.8);
+      tl.fromTo('#reflejo', { backgroundPosition: '0% 0%' }, { backgroundPosition: '100% 0%', duration: 0.8, ease: 'power2.inOut', immediateRender: false }, 3.6);
+      // El resplandor lila sube un poco mientras pasa cada reflejo (luz que rebota) y vuelve a su nivel.
+      tl.fromTo('.halo', { opacity: 0.32 }, { opacity: 0.56, duration: 0.4, ease: 'sine.inOut' }, 0.8);
+      tl.fromTo('.halo', { opacity: 0.56 }, { opacity: 0.32, duration: 0.4, ease: 'sine.inOut', immediateRender: false }, 1.2);
+      tl.fromTo('.halo', { opacity: 0.32 }, { opacity: 0.56, duration: 0.4, ease: 'sine.inOut', immediateRender: false }, 3.6);
+      tl.fromTo('.halo', { opacity: 0.56 }, { opacity: 0.32, duration: 0.4, ease: 'sine.inOut', immediateRender: false }, 4.0);
+
+      // 4 · Destellos de 3 cuadros: crecen, giran un poco y desaparecen. El pico cae justo en un cuadro.
+      const CUADRO = 1 / 30;
+      const destello = (sel, t, vuelta) => {
+        tl.fromTo(sel, { scale: 0, rotation: -vuelta }, { scale: 1, rotation: 0, duration: 1.5 * CUADRO, ease: 'power2.out' }, t - 1.5 * CUADRO);
+        tl.fromTo(sel, { scale: 1, rotation: 0 }, { scale: 0, rotation: vuelta, duration: 1.5 * CUADRO, ease: 'power2.in', immediateRender: false }, t);
+      };
+      destello('#ch-1', 36 * CUADRO, 24); // 1.2 s · portada, en la esquina de la I cuando pasa el reflejo
+      tl.fromTo('#ch-1b', { scale: 0, rotation: 30 }, { scale: 0.85, rotation: 0, duration: 0.5 * CUADRO, ease: 'none' }, 35.5 * CUADRO);
+      tl.fromTo('#ch-1b', { scale: 0.85, rotation: 0 }, { scale: 0, rotation: -30, duration: 1.5 * CUADRO, ease: 'power2.in', immediateRender: false }, 36 * CUADRO);
+      destello('#ch-2', 57 * CUADRO, 18); // 1.9 s
+      destello('#ch-3', 81 * CUADRO, 22); // 2.7 s
+      destello('#ch-4', 105 * CUADRO, 16); // 3.5 s
+      destello('#ch-5', 122 * CUADRO, 20); // 4.07 s · segundo reflejo
+      destello('#ch-6', 144 * CUADRO, 18); // 4.8 s
+
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

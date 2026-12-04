@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del estilo «Partículas» de TAMO CREATOR. Ciclo de 6 s que se repite sin corte:
+         campo de puntos → esfera que gira → la palabra IDEA → estallido → el mismo campo del principio. -->
+    <meta name="tamo:portada" content="4.2" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --fondo: #05060a;
+        --punto: #e9ecff;
+        --acento: #6c7bff;
+        --gris: #8f93ad;
+        --mono: 'Space Mono', monospace;
+        --display: 'Archivo Black', sans-serif;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--fondo); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; color: var(--punto); font-family: var(--display); }
+      #fondo { position: absolute; inset: 0; background: var(--fondo); }
+      #lienzo { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; display: block; filter: blur(1.3px); }
+      .rotulo { position: absolute; font-family: var(--mono); font-weight: 400; font-size: 28px; line-height: 1; letter-spacing: 0.14em; color: var(--gris); white-space: nowrap; }
+      #rotulo-estilo { left: 96px; top: 84px; }
+      #estado { right: 96px; bottom: 84px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080">
+      <div id="fondo" class="clip" data-start="0" data-duration="6" data-track-index="0"></div>
+      <canvas id="lienzo" class="clip" width="1920" height="1080" data-start="0" data-duration="6" data-track-index="1" data-layout-allow-overflow></canvas>
+      <p id="rotulo-estilo" class="clip rotulo" data-start="0" data-duration="6" data-track-index="2"><span>PARTÍCULAS</span></p>
+      <p id="estado" class="clip rotulo" data-start="0" data-duration="6" data-track-index="2"><span id="estado-n">01 · CAMPO</span></p>
+    </div>
+
+    <script>
+      (() => {
+        const W = 1920, H = 1080, CX = W / 2, CY = H / 2, TAU = Math.PI * 2;
+        const N = 1400;          // puntos
+        const FOCO = 1500;       // distancia focal de la cámara, en px
+        const R = 300;           // radio de la esfera
+        const ANCHO = 1150;      // ancho de la palabra
+        const T_REF = 3.3;       // instante en que la esfera está en su giro de referencia
+        const GIRO = 0.4;        // giro propio de la esfera, rad/s
+        const OBT = 1 / 30;      // obturador de cuadro completo: los puntos rápidos dejan una estela (desenfoque de movimiento)
+        const RADIO = 2.5;       // radio de un punto a distancia 1:1
+        const PUNTO = '#e9ecff', ACENTO = '#6c7bff';
+
+        // Tiempos del ciclo (segundos).
+        const A1 = 0.5, D1 = 1.22, S1 = 0.28;   // campo → esfera (termina a más tardar en 2.0)
+        const A2 = 2.8, D2 = 0.75, S2 = 0.25;   // esfera → palabra (termina a más tardar en 3.8)
+        const B0 = 3.82, B1 = 4.5;              // destello que recorre la palabra
+        const C0 = 4.48, C1 = 4.62;             // la palabra toma aire antes de estallar
+        const FIN = 6;                          // el estallido se asienta en el campo justo en 6.0
+
+        function mulberry32(a) {
+          return () => {
+            a |= 0; a = (a + 0x6d2b79f5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+        const clamp01 = (u) => (u < 0 ? 0 : u > 1 ? 1 : u);
+        const eInOut = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+        const eLlegada = (u) => 1 - Math.pow(1 - Math.pow(u, 1.6), 4);           // sale suave y aterriza con cola larga
+        const eEstallido = (u) => (1 - Math.pow(2, -9 * u)) / (1 - Math.pow(2, -9)); // expo.out que llega exacto a 1
+        const eSeno = (u) => (1 - Math.cos(Math.PI * u)) / 2;
+
+        const lienzo = document.getElementById('lienzo');
+        const ctx = lienzo.getContext('2d');
+
+        // Posiciones de cada estado, por punto.
+        const WX = new Float32Array(N), WY = new Float32Array(N);                       // palabra (z = 0)
+        const SX = new Float32Array(N), SY = new Float32Array(N), SZ = new Float32Array(N); // esfera
+        const FX = new Float32Array(N), FY = new Float32Array(N), FZ = new Float32Array(N); // campo
+        const DA = new Float32Array(N), DB = new Float32Array(N), DC = new Float32Array(N); // deriva del campo
+        const FA = new Float32Array(N), FB = new Float32Array(N), FC = new Float32Array(N);
+        const R1 = new Float32Array(N), R2 = new Float32Array(N), R4 = new Float32Array(N); // retrasos por punto
+        const ZB = new Float32Array(N);   // cuánto se acerca a la cámara al estallar
+        const ES_ACENTO = new Uint8Array(N);
+        let zonas = [];
+
+        // ── Muestreo de la palabra: puntos en el contorno (letras nítidas) y relleno en retícula hexagonal ──
+        function muestrearPalabra(texto) {
+          const c = document.createElement('canvas');
+          c.width = W; c.height = H;
+          const g = c.getContext('2d', { willReadFrequently: true });
+          const fuente = (px) => `400 ${px}px "Archivo Black"`;
+          g.font = fuente(200);
+          g.letterSpacing = '10px';
+          const px = Math.round((200 * ANCHO) / g.measureText(texto).width);
+          g.font = fuente(px);
+          g.letterSpacing = `${Math.round(px * 0.05)}px`;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillStyle = '#fff';
+          g.fillText(texto, CX, CY);
+          const datos = g.getImageData(0, 0, W, H).data;
+          const dentro = new Uint8Array(W * H);
+          let x0 = W, x1 = 0, y0 = H, y1 = 0;
+          for (let y = 2; y < H - 2; y++) {
+            for (let x = 2; x < W - 2; x++) {
+              if (datos[(y * W + x) * 4 + 3] > 127) {
+                dentro[y * W + x] = 1;
+                if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+              }
+            }
+          }
+          // Píxeles a ~2 px del borde, por dentro.
+          const borde = [];
+          for (let y = y0; y <= y1; y++) {
+            for (let x = x0; x <= x1; x++) {
+              const k = y * W + x;
+              if (!dentro[k]) continue;
+              const fuera3 = !dentro[k - 3] || !dentro[k + 3] || !dentro[k - 3 * W] || !dentro[k + 3 * W];
+              const fuera1 = !dentro[k - 1] || !dentro[k + 1] || !dentro[k - W] || !dentro[k + W];
+              if (fuera3 && !fuera1) borde.push(k);
+            }
+          }
+          const intentar = (s) => {
+            const azar = mulberry32(911);
+            const celda = s;
+            const mapa = new Map();
+            const cerca = (x, y, d) => {
+              const cx = Math.floor(x / celda), cy = Math.floor(y / celda), r = Math.ceil(d / celda);
+              for (let j = cy - r; j <= cy + r; j++) {
+                for (let i = cx - r; i <= cx + r; i++) {
+                  const l = mapa.get(j * 4096 + i);
+                  if (!l) continue;
+                  for (let q = 0; q < l.length; q += 2) {
+                    const dx = l[q] - x, dy = l[q + 1] - y;
+                    if (dx * dx + dy * dy < d * d) return true;
+                  }
+                }
+              }
+              return false;
+            };
+            const poner = (x, y) => {
+              const k = Math.floor(y / celda) * 4096 + Math.floor(x / celda);
+              let l = mapa.get(k);
+              if (!l) mapa.set(k, (l = []));
+              l.push(x, y);
+            };
+            const orden = Array.from(borde.keys());
+            for (let i = orden.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); const t = orden[i]; orden[i] = orden[j]; orden[j] = t; }
+            const contorno = [], relleno = [];
+            const de = s * 0.8;
+            for (const o of orden) {
+              const k = borde[o], x = k % W, y = (k / W) | 0;
+              if (!cerca(x, y, de)) { poner(x, y); contorno.push(x, y); }
+            }
+            const paso = s * 0.866;
+            let fila = 0;
+            for (let y = y0 + paso / 2; y <= y1; y += paso, fila++) {
+              for (let x = x0 + (fila % 2 ? s / 2 : 0); x <= x1; x += s) {
+                const jx = x + (azar() - 0.5) * s * 0.25, jy = y + (azar() - 0.5) * s * 0.25;
+                if (!dentro[Math.round(jy) * W + Math.round(jx)]) continue;
+                if (cerca(jx, jy, s * 0.72)) continue;
+                relleno.push(jx, jy);
+              }
+            }
+            return { contorno, relleno };
+          };
+          // Busca el paso de retícula que da al menos N puntos.
+          let lo = 4, hi = 24, mejor = null;
+          for (let it = 0; it < 18; it++) {
+            const s = (lo + hi) / 2;
+            const r = intentar(s);
+            if ((r.contorno.length + r.relleno.length) / 2 >= N) { mejor = r; lo = s; } else hi = s;
+          }
+          if (!mejor) mejor = intentar(lo);
+          // Sobran algunos: se quitan del relleno al azar (con semilla).
+          const azar = mulberry32(4242);
+          const rel = [];
+          for (let q = 0; q < mejor.relleno.length; q += 2) rel.push([mejor.relleno[q], mejor.relleno[q + 1]]);
+          const sobran = mejor.contorno.length / 2 + rel.length - N;
+          for (let k = 0; k < sobran; k++) rel.splice(Math.floor(azar() * rel.length), 1);
+          const todos = [];
+          for (let q = 0; q < mejor.contorno.length; q += 2) todos.push([mejor.contorno[q], mejor.contorno[q + 1]]);
+          for (const p of rel) todos.push(p);
+          const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+          for (let i = 0; i < N; i++) {
+            const p = todos[i % todos.length];
+            WX[i] = p[0] - mx;
+            WY[i] = p[1] - my;
+          }
+          return { ancho: x1 - x0, alto: y1 - y0 };
+        }
+
+        // Empareja dos nubes de puntos de forma coherente (sin cruces caóticos).
+        function emparejarBandas(ax, ay, bx, by, bandas) {
+          const ia = Array.from({ length: N }, (_, i) => i).sort((p, q) => ay[p] - ay[q]);
+          const ib = Array.from({ length: N }, (_, i) => i).sort((p, q) => by[p] - by[q]);
+          const res = new Int32Array(N);
+          for (let b = 0; b < bandas; b++) {
+            const a0 = Math.round((b * N) / bandas), a1 = Math.round(((b + 1) * N) / bandas);
+            const sa = ia.slice(a0, a1).sort((p, q) => ax[p] - ax[q]);
+            const sb = ib.slice(a0, a1).sort((p, q) => bx[p] - bx[q]);
+            for (let k = 0; k < sa.length; k++) res[sa[k]] = sb[k];
+          }
+          return res;
+        }
+        function emparejarPolar(ax, ay, bx, by, sectores) {
+          const ang = (x, y, i) => Math.atan2(y[i], x[i]);
+          const rad = (x, y, i) => x[i] * x[i] + y[i] * y[i];
+          const ia = Array.from({ length: N }, (_, i) => i).sort((p, q) => ang(ax, ay, p) - ang(ax, ay, q));
+          const ib = Array.from({ length: N }, (_, i) => i).sort((p, q) => ang(bx, by, p) - ang(bx, by, q));
+          const res = new Int32Array(N);
+          for (let s = 0; s < sectores; s++) {
+            const a0 = Math.round((s * N) / sectores), a1 = Math.round(((s + 1) * N) / sectores);
+            const sa = ia.slice(a0, a1).sort((p, q) => rad(ax, ay, p) - rad(ax, ay, q));
+            const sb = ib.slice(a0, a1).sort((p, q) => rad(bx, by, p) - rad(bx, by, q));
+            for (let k = 0; k < sa.length; k++) res[sa[k]] = sb[k];
+          }
+          return res;
+        }
+
+        function construir() {
+          const azar = mulberry32(20261202);
+          const caja = muestrearPalabra('IDEA');
+
+          // Esfera de Fibonacci.
+          const ex = new Float32Array(N), ey = new Float32Array(N), ez = new Float32Array(N);
+          for (let k = 0; k < N; k++) {
+            const y = 1 - (2 * (k + 0.5)) / N, r = Math.sqrt(1 - y * y), f = k * 2.399963229728653;
+            ex[k] = Math.cos(f) * r * R; ey[k] = y * R; ez[k] = Math.sin(f) * r * R;
+          }
+          const aEsfera = emparejarBandas(WX, WY, ex, ey, 22);
+          for (let i = 0; i < N; i++) { SX[i] = ex[aEsfera[i]]; SY[i] = ey[aEsfera[i]]; SZ[i] = ez[aEsfera[i]]; }
+
+          // Campo: cada punto ocupa un lugar uniforme en pantalla a una profundidad al azar.
+          const px = new Float32Array(N), py = new Float32Array(N), pz = new Float32Array(N);
+          for (let k = 0; k < N; k++) {
+            pz[k] = -120 + 820 * azar();
+            px[k] = (azar() * 2 - 1) * 1040;
+            py[k] = (azar() * 2 - 1) * 590;
+          }
+          const nx = new Float32Array(N), ny = new Float32Array(N), qx = new Float32Array(N), qy = new Float32Array(N);
+          for (let i = 0; i < N; i++) { nx[i] = WX[i] / (caja.ancho / 2); ny[i] = WY[i] / (caja.alto / 2); qx[i] = px[i] / 1040; qy[i] = py[i] / 590; }
+          const aCampo = emparejarPolar(nx, ny, qx, qy, 72);
+          for (let i = 0; i < N; i++) {
+            const k = aCampo[i], esc = FOCO / (FOCO + pz[k]);
+            FX[i] = px[k] / esc; FY[i] = py[k] / esc; FZ[i] = pz[k];
+          }
+
+          for (let i = 0; i < N; i++) {
+            // Deriva del campo: un flujo suave (los vecinos se mueven juntos), igual en pantalla a cualquier profundidad.
+            const k = aCampo[i], esc = FOCO / (FOCO + pz[k]);
+            DA[i] = 5 / esc; DB[i] = 4 / esc; DC[i] = 0;
+            FA[i] = px[k] / 520 + py[k] / 700; FB[i] = px[k] / 610 - py[k] / 480; FC[i] = 0;
+            // Los de afuera salen primero: el campo se cierra hacia la esfera como una ola.
+            R1[i] = S1 * (1 - clamp01(Math.hypot(qx[k], qy[k]) / 1.42));
+            R2[i] = S2 * (0.8 * clamp01((WX[i] + caja.ancho / 2) / caja.ancho) + 0.2 * azar());
+            R4[i] = 0.1 * clamp01(Math.hypot(nx[i], ny[i]) / 1.3);
+            ZB[i] = -(40 + 220 * azar() * azar());
+            ES_ACENTO[i] = azar() < 0.1 ? 1 : 0;
+          }
+
+          // Zonas de los rótulos: ningún punto pasa encima del texto.
+          const estado = document.getElementById('estado-n');
+          const antes = estado.textContent;
+          estado.textContent = '04 · DISPERSIÓN';
+          zonas = ['#rotulo-estilo span', '#estado-n'].map((sel) => {
+            const r = document.querySelector(sel).getBoundingClientRect();
+            return [r.left - 16, r.top - 16, r.right + 16, r.bottom + 16];
+          });
+          estado.textContent = antes;
+        }
+
+        // ── Estado de cada punto en el tiempo t (mundo 3D, antes de la cámara) ──
+        const P = new Float32Array(5), Q = new Float32Array(5), A = new Float32Array(3), B = new Float32Array(3);
+        const TAM_PALABRA = 1.18; // la palabra formada lleva puntos un poco más grandes para leerse en la tarjeta
+        function posicion(i, t, out) {
+          t = ((t % 6) + 6) % 6;
+          const k = (TAU * t) / 6;
+          const fx = FX[i] + DA[i] * Math.sin(k + FA[i]);
+          const fy = FY[i] + DB[i] * Math.cos(k + FB[i]);
+          const fz = FZ[i] + DC[i] * Math.sin(k + FC[i]);
+          if (t < A1 + R1[i]) { out[0] = fx; out[1] = fy; out[2] = fz; out[3] = 0.85; out[4] = 1; return; }
+          const a = GIRO * (t - T_REF), ca = Math.cos(a), sa = Math.sin(a);
+          const sx = SX[i] * ca + SZ[i] * sa, sy = SY[i], sz = -SX[i] * sa + SZ[i] * ca;
+          if (t < A1 + R1[i] + D1) {
+            const e = eInOut((t - A1 - R1[i]) / D1);
+            const x = fx + (sx - fx) * e, y = fy + (sy - fy) * e, z = fz + (sz - fz) * e;
+            const w = 0.7 * Math.sin(Math.PI * e), cw = Math.cos(w), sw = Math.sin(w); // remolino al juntarse
+            out[0] = x * cw + z * sw; out[1] = y; out[2] = -x * sw + z * cw; out[3] = 0.85 + 0.15 * e; out[4] = 1;
+            return;
+          }
+          if (t < A2 + R2[i]) { out[0] = sx; out[1] = sy; out[2] = sz; out[3] = 1; out[4] = 1; return; }
+          const wx = WX[i], wy = WY[i];
+          if (t < A2 + R2[i] + D2) {
+            const e = eLlegada((t - A2 - R2[i]) / D2);
+            out[0] = sx + (wx - sx) * e; out[1] = sy + (wy - sy) * e; out[2] = sz * (1 - e); out[3] = 1; out[4] = 1 + (TAM_PALABRA - 1) * e;
+            return;
+          }
+          if (t < C0) { out[0] = wx; out[1] = wy; out[2] = 0; out[3] = 1; out[4] = TAM_PALABRA; return; }
+          if (t < C1) {
+            const u = (t - C0) / (C1 - C0), c = 1 - 0.035 * u * u;
+            out[0] = wx * c; out[1] = wy * c; out[2] = 0; out[3] = 1; out[4] = TAM_PALABRA;
+            return;
+          }
+          const u = clamp01((t - C1 - R4[i]) / (FIN - C1 - R4[i]));
+          const e = eEstallido(u), h = 6.75 * u * (1 - u) * (1 - u);
+          const c = 0.965;
+          out[0] = wx * c + (fx - wx * c) * e;
+          out[1] = wy * c + (fy - wy * c) * e;
+          out[2] = fz * e + ZB[i] * h;
+          out[3] = 1 - 0.15 * e;
+          out[4] = TAM_PALABRA + (1 - TAM_PALABRA) * e;
+        }
+
+        // Cámara: órbita lenta (hasta ~4.4°/s) mientras existe la esfera y un leve acercamiento hasta la palabra.
+        // Queda frontal y quieta con la palabra formada, y quieta en el campo (así el ciclo cierra sin salto).
+        function camara(t, out) {
+          t = ((t % 6) + 6) % 6;
+          const o = clamp01((t - A1) / (3.8 - A1)), s = Math.sin(Math.PI * o);
+          out.yaw = 0.08 * s * s;
+          const ida = eSeno(clamp01((t - A1) / (4.1 - A1))), vuelta = eSeno(clamp01((t - C1) / (5.85 - C1)));
+          out.dolly = 60 * ida * (1 - vuelta);
+          out.c = Math.cos(out.yaw); out.s = Math.sin(out.yaw);
+        }
+        function proyectar(p, cam, out) {
+          const x = p[0] * cam.c + p[2] * cam.s, z = -p[0] * cam.s + p[2] * cam.c;
+          const zc = FOCO + z - cam.dolly;
+          if (zc < 120) return false;
+          const k = FOCO / zc;
+          out[0] = CX + x * k; out[1] = CY + p[1] * k; out[2] = k;
+          return true;
+        }
+        const alfaProfundidad = (k) => { const a = (k - 0.6) / 0.45; return a < 0.25 ? 0.03 : a > 1 ? 1 : Math.pow(a, 1.5); };
+        function libre(x, y) {
+          let f = 1;
+          for (const z of zonas) {
+            const dx = Math.max(z[0] - x, 0, x - z[2]), dy = Math.max(z[1] - y, 0, y - z[3]);
+            f = Math.min(f, clamp01(Math.hypot(dx, dy) / 44));
+          }
+          return f;
+        }
+
+        const camA = {}, camB = {};
+        function dibujar(t) {
+          t = ((t % 6) + 6) % 6;
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.globalAlpha = 1;
+          ctx.clearRect(0, 0, W, H);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.lineCap = 'round';
+          camara(t, camA);
+          camara(t - OBT, camB);
+          const barrido = t > B0 && t < B1 ? -720 + 1440 * eSeno((t - B0) / (B1 - B0)) : null;
+          for (let pasada = 0; pasada < 2; pasada++) {
+            const color = pasada ? ACENTO : PUNTO;
+            ctx.fillStyle = color;
+            ctx.strokeStyle = color;
+            for (let i = 0; i < N; i++) {
+              if (ES_ACENTO[i] !== pasada) continue;
+              posicion(i, t, P);
+              if (!proyectar(P, camA, A)) continue;
+              posicion(i, t - OBT, Q);
+              const hayAntes = proyectar(Q, camB, B);
+              let alfa = alfaProfundidad(A[2]) * P[3];
+              let r = RADIO * A[2] * P[4];
+              if (barrido !== null) {
+                const d = (WX[i] - barrido + 0.35 * WY[i]) / 90, f = Math.exp(-d * d);
+                r *= 1 + 0.35 * f;
+                alfa = Math.min(1, alfa + 0.3 * f);
+              }
+              alfa *= libre(A[0], A[1]);
+              if (alfa < 0.01) continue;
+              const dx = A[0] - B[0], dy = A[1] - B[1], largo = hayAntes ? Math.hypot(dx, dy) : 0;
+              if (largo > 1.5) {
+                ctx.globalAlpha = (alfa * 2 * r) / (2 * r + largo);
+                ctx.lineWidth = 2 * r;
+                ctx.beginPath(); ctx.moveTo(B[0], B[1]); ctx.lineTo(A[0], A[1]); ctx.stroke();
+              } else {
+                ctx.globalAlpha = alfa;
+                ctx.beginPath(); ctx.arc(A[0], A[1], r, 0, TAU); ctx.fill();
+              }
+            }
+          }
+        }
+
+        // La palabra se muestrea con Archivo Black: primero se espera a que la fuente esté lista.
+        Promise.all([document.fonts.load('400 200px "Archivo Black"', 'IDEA'), document.fonts.ready]).then(() => {
+          construir();
+          dibujar(0);
+          window.addEventListener('hf-seek', (e) => dibujar(e.detail.time));
+
+          const tl = gsap.timeline({ paused: true });
+          tl.set('#estado-n', { textContent: '01 · CAMPO' }, 0);
+          tl.set('#estado-n', { textContent: '02 · ESFERA' }, 1.3);
+          tl.set('#estado-n', { textContent: '03 · IDEA' }, 3.3);
+          tl.set('#estado-n', { textContent: '04 · DISPERSIÓN' }, 4.62);
+          tl.set('#estado-n', { textContent: '01 · CAMPO' }, 5.5);
+          window.__timelines['main'] = tl;
+        });
+      })();
+    </script>
+  </body>
+</html>

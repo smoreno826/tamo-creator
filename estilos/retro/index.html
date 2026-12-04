@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del estilo «Retro VHS» de TAMO CREATOR. Ciclo de 6 s que se repite sin corte:
+         empieza y termina en la pantalla azul del videocasete con «PLAY», y en medio corre la cinta
+         con rótulos de cámara, desfase de color, fallas cortas, una barra de tracking y un zoom digital. -->
+    <meta name="tamo:portada" content="2" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --fondo: #120c1c;
+        --magenta: #ff4fa0;
+        --cian: #4ff6ff;
+        --blanco: #ffffff;
+        --azul: #1d2bd6;
+        --lila: #d9d2ec;
+        --mono: 'Space Mono', monospace;
+        --display: 'Archivo Black', sans-serif;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--fondo); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: var(--mono); color: var(--blanco); }
+      .capa { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+
+      /* La imagen de la cinta. */
+      #cinta { overflow: hidden; background: var(--fondo); }
+      #zoom { position: absolute; inset: 0; transform-origin: 50% 47%; }
+      #imagen, .copia { position: absolute; inset: 0; }
+      .fondo-cinta {
+        position: absolute; inset: 0;
+        background:
+          radial-gradient(ellipse 50% 44% at 50% 47%, rgba(255, 79, 160, 0.14), rgba(255, 79, 160, 0) 100%),
+          linear-gradient(#170f25, #120c1c 55%, #0e0916);
+      }
+      .bloque { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 44px; padding-bottom: 20px; filter: blur(0.7px); }
+      .titulo { position: relative; font-family: var(--display); font-weight: 400; font-size: 200px; line-height: 0.92; letter-spacing: 0.01em; white-space: nowrap; }
+      .titulo span { display: block; }
+      .t-base { position: relative; color: var(--blanco); }
+      .t-magenta, .t-cian { position: absolute; left: 0; top: 0; mix-blend-mode: screen; }
+      .t-magenta { color: var(--magenta); }
+      .t-cian { color: var(--cian); }
+      .subtitulo { font-family: var(--mono); font-weight: 700; font-size: 40px; line-height: 1; letter-spacing: 0.32em; padding-left: 0.32em; color: var(--cian); white-space: nowrap; }
+
+      /* Rebanadas de la imagen para las fallas (copias desplazadas en bandas horizontales). */
+      .rebanada { position: absolute; inset: 0; overflow: hidden; background: #07040c; opacity: 0; clip-path: inset(0px 0px 1080px 0px); }
+
+      /* Rótulos de cámara (OSD). */
+      .osd { position: absolute; font-family: var(--mono); font-weight: 700; font-size: 44px; line-height: 1; letter-spacing: 0.06em; color: var(--blanco); text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6); white-space: nowrap; }
+      .play { display: block; filter: drop-shadow(3px 3px 0 rgba(0, 0, 0, 0.6)); }
+      #osd-play { left: 96px; top: 84px; display: flex; align-items: center; gap: 16px; }
+      #osd-play .play { width: 28px; height: 32px; }
+      #osd-sp { right: 96px; top: 84px; }
+      #osd-fecha { left: 96px; bottom: 84px; }
+      #osd-tiempo { right: 96px; bottom: 84px; }
+      #osd-zoom { left: 0; right: 0; top: 84px; display: flex; justify-content: center; align-items: center; gap: 7px; font-size: 30px; opacity: 0; }
+      #osd-zoom b { font-weight: 700; margin: 0 10px; }
+      #osd-zoom i { display: block; width: 12px; height: 26px; border: 3px solid var(--blanco); box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6); }
+
+      /* Pantalla azul del videocasete. */
+      .azul { background: var(--azul); display: grid; place-items: center; }
+      .azul .letrero { display: flex; align-items: center; gap: 28px; font-family: var(--mono); font-weight: 700; font-size: 80px; line-height: 1; letter-spacing: 0.12em; color: var(--blanco); text-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35); }
+      .azul .play { width: 54px; height: 62px; filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, 0.35)); }
+
+      /* El televisor: líneas de barrido y viñeta suave, encima de todo. */
+      #pantalla {
+        background:
+          repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.2) 0px, rgba(0, 0, 0, 0.2) 2px, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0) 6px),
+          radial-gradient(ellipse 74% 70% at 50% 50%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.5) 100%);
+      }
+
+      .rotulo { position: absolute; font-family: var(--mono); font-weight: 400; font-size: 28px; line-height: 1; letter-spacing: 0.14em; color: var(--lila); white-space: nowrap; }
+      #rotulo-estilo { left: 0; right: 0; bottom: 90px; text-align: center; padding-left: 0.14em; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080">
+      <div id="cinta" class="clip capa" data-start="0" data-duration="6" data-track-index="0">
+        <div id="zoom">
+          <div id="imagen">
+            <div class="fondo-cinta"></div>
+            <div class="bloque">
+              <div class="titulo" data-layout-allow-overlap>
+                <span class="t-base">RECUERDOS</span>
+                <span class="t-magenta" aria-hidden="true" data-layout-ignore>RECUERDOS</span>
+                <span class="t-cian" aria-hidden="true" data-layout-ignore>RECUERDOS</span>
+              </div>
+              <p class="subtitulo">LADO A · 1996</p>
+            </div>
+          </div>
+        </div>
+        <div id="rebanadas" aria-hidden="true" data-layout-ignore>
+          <div class="rebanada"><div class="copia"></div></div>
+          <div class="rebanada"><div class="copia"></div></div>
+          <div class="rebanada"><div class="copia"></div></div>
+          <div class="rebanada"><div class="copia"></div></div>
+          <div class="rebanada"><div class="copia"></div></div>
+          <div class="rebanada"><div class="copia"></div></div>
+          <div class="rebanada"><div class="copia"></div></div>
+        </div>
+      </div>
+
+      <!-- Ruido de cinta: solo en las fallas y en la barra de tracking (canvas dibujado desde el tiempo). -->
+      <canvas id="ruido" class="clip capa" width="1920" height="1080" data-start="0" data-duration="6" data-track-index="1" data-layout-ignore></canvas>
+
+      <div id="osd" class="clip capa" data-start="0.4" data-duration="5.2" data-track-index="2">
+        <p id="osd-play" class="osd"><svg class="play" viewBox="0 0 28 32" aria-hidden="true"><path d="M0 0 L28 16 L0 32 Z" fill="#fff" /></svg><span>PLAY</span></p>
+        <p id="osd-sp" class="osd">SP</p>
+        <div id="osd-zoom" class="osd" aria-hidden="true"><b>W</b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b>T</b></div>
+        <p id="osd-fecha" class="osd">12 DIC 1996</p>
+        <p id="osd-tiempo" class="osd">00:16:42:12</p>
+      </div>
+
+      <div id="azul-inicio" class="clip capa azul" data-start="0" data-duration="0.4" data-track-index="3">
+        <p class="letrero"><svg class="play" viewBox="0 0 28 32" aria-hidden="true"><path d="M0 0 L28 16 L0 32 Z" fill="#fff" /></svg><span>PLAY</span></p>
+      </div>
+      <div id="azul-final" class="clip capa azul" data-start="5.6" data-duration="0.4" data-track-index="3">
+        <p class="letrero"><svg class="play" viewBox="0 0 28 32" aria-hidden="true"><path d="M0 0 L28 16 L0 32 Z" fill="#fff" /></svg><span>PLAY</span></p>
+      </div>
+
+      <div id="pantalla" class="clip capa" data-start="0" data-duration="6" data-track-index="4" data-layout-ignore></div>
+      <p id="rotulo-estilo" class="clip rotulo" data-start="0" data-duration="6" data-track-index="5"><span>RETRO VHS</span></p>
+    </div>
+
+    <script>
+      (() => {
+        const W = 1920, H = 1080, FPS = 30;
+        const f = (n) => n / FPS; // cuadro → segundos
+
+        function mulberry32(a) {
+          return () => {
+            a |= 0; a = (a + 0x6d2b79f5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+
+        // Copias de la imagen para las rebanadas de las fallas.
+        const imagen = document.getElementById('imagen');
+        const rebanadas = [...document.querySelectorAll('.rebanada')];
+        const copias = rebanadas.map((r) => {
+          const c = r.querySelector('.copia');
+          c.innerHTML = imagen.innerHTML;
+          c.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+          return c;
+        });
+        const magentas = [...document.querySelectorAll('.t-magenta')];
+        const cianes = [...document.querySelectorAll('.t-cian')];
+        const tiempo = document.getElementById('osd-tiempo');
+        const lienzo = document.getElementById('ruido');
+        const ctx = lienzo.getContext('2d');
+
+        // ── Eventos de la cinta, contados en cuadros (30 fps) ──
+        const ROLLO = { 12: 58, 13: 16, 167: -44 };       // salto vertical al dar PLAY (0.4 s) y al soltarse la cinta (5.57 s)
+        const FALLAS = {};                               // cuadro → bandas [y, alto, desplazamiento]
+        const az = mulberry32(1996);
+        const bandas = (n, cuantas, maxDx, y0, y1) => {
+          const lista = [];
+          for (let k = 0; k < cuantas; k++) {
+            const alto = 12 + Math.round(az() * 74);
+            const y = Math.round(y0 + az() * (y1 - y0 - alto));
+            const dx = Math.round((az() < 0.5 ? -1 : 1) * (14 + az() * maxDx));
+            lista.push([y, alto, dx]);
+          }
+          FALLAS[n] = lista;
+        };
+        bandas(12, 6, 150, 0, H);           // entrada de la cinta
+        bandas(13, 4, 80, 300, H);
+        bandas(36, 5, 120, 90, H - 90);     // falla de 3 cuadros (~1.2 s)
+        bandas(37, 6, 170, 90, H - 90);
+        bandas(38, 3, 70, 200, H - 200);
+        bandas(147, 4, 130, 120, H - 120);  // falla de 2 cuadros (~4.9 s)
+        bandas(148, 3, 80, 220, H - 220);
+        bandas(167, 5, 140, 0, H);          // la cinta se suelta: un cuadro antes de la pantalla azul
+        const TRACK_DESDE = 78, TRACK_HASTA = 93, TRACK_ALTO = 120; // barra de tracking: 2.6 → 3.1 s
+        const TC0 = (16 * 60 + 42) * FPS;                            // contador de la cinta: 00:16:42:00 en t = 0
+        const dos = (v) => String(v).padStart(2, '0');
+
+        // Rayas de ruido; con «centro» se juntan a la mitad de la franja (como la nieve del tracking).
+        function rayas(y0, alto, semilla, cuantas, brillo, centro = false) {
+          const r = mulberry32(semilla);
+          for (let k = 0; k < cuantas; k++) {
+            const y = Math.round(y0 + (centro ? (r() + r() + r()) / 3 : r()) * alto);
+            const x = Math.round(r() * (W + 200) - 200);
+            const w = Math.round(24 + r() * r() * 820);
+            const h = 1 + Math.floor(r() * 3);
+            ctx.fillStyle = `rgba(255, 255, 255, ${(brillo * (0.25 + r() * 0.75)).toFixed(3)})`;
+            ctx.fillRect(x, y, w, h);
+          }
+        }
+
+        function pintar(t) {
+          const n = Math.round(t * FPS);
+          const rollo = ROLLO[n] || 0;
+          imagen.style.transform = `translate(0px, ${rollo}px)`;
+
+          // Desfase de color del título: deriva pequeña y determinista; se abre en los cuadros de falla.
+          const falla = FALLAS[n];
+          const k = falla ? 2.4 : 1, w = 2 * Math.PI * t;
+          const mx = (-7 + 1.5 * Math.sin(w / 2.4)) * k, my = 0.8 * Math.sin(w / 1.7);
+          const cx = (7 + 1.5 * Math.sin(w / 2.0 + 1.3)) * k, cy = -0.8 * Math.sin(w / 1.5);
+          for (const el of magentas) el.style.transform = `translate(${mx.toFixed(2)}px, ${my.toFixed(2)}px)`;
+          for (const el of cianes) el.style.transform = `translate(${cx.toFixed(2)}px, ${cy.toFixed(2)}px)`;
+
+          // Rebanadas: bandas de la falla y la franja que arrastra la barra de tracking.
+          const lista = falla ? falla.slice() : [];
+          let yBarra = null;
+          if (n >= TRACK_DESDE && n <= TRACK_HASTA) {
+            const u = (n - TRACK_DESDE) / (TRACK_HASTA - TRACK_DESDE);
+            yBarra = Math.round(-TRACK_ALTO + u * (H + TRACK_ALTO));
+            lista.push([yBarra, TRACK_ALTO, Math.round(34 + 12 * Math.sin(n * 2.3))]);
+            lista.push([yBarra - 22, 22, Math.round(-14 - 8 * Math.sin(n * 1.7))]);
+          }
+          rebanadas.forEach((r, i) => {
+            const b = lista[i];
+            if (!b) { r.style.opacity = '0'; return; }
+            r.style.opacity = '1';
+            r.style.clipPath = `inset(${b[0]}px 0px ${H - b[0] - b[1]}px 0px)`;
+            copias[i].style.transform = `translate(${b[2]}px, ${rollo}px)`;
+          });
+
+          // Ruido de cinta (solo en eventos).
+          ctx.clearRect(0, 0, W, H);
+          if (falla) falla.forEach(([y, alto], j) => rayas(y + alto - 4, 8, n * 37 + j, 9, 0.9));
+          if (yBarra !== null) {
+            const brillo = ctx.createLinearGradient(0, yBarra, 0, yBarra + TRACK_ALTO);
+            brillo.addColorStop(0, 'rgba(220, 225, 255, 0)');
+            brillo.addColorStop(0.62, 'rgba(220, 225, 255, 0.13)');
+            brillo.addColorStop(1, 'rgba(220, 225, 255, 0.02)');
+            ctx.fillStyle = brillo;
+            ctx.fillRect(0, yBarra, W, TRACK_ALTO);
+            rayas(yBarra, TRACK_ALTO, 500 + n, 190, 0.9, true);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+            ctx.fillRect(0, yBarra + TRACK_ALTO - 7, W, 3);
+          }
+          if (n >= 12 && n <= 14) rayas(948 + (n - 12) * 20, 64 - (n - 12) * 22, 900 + n, 90 - (n - 12) * 30, 0.9);
+
+          // Contador de la cinta: HH:MM:SS:CC calculado del tiempo.
+          const c = TC0 + n;
+          tiempo.textContent = `${dos(Math.floor(c / 108000))}:${dos(Math.floor(c / 1800) % 60)}:${dos(Math.floor(c / 30) % 60)}:${dos(c % 30)}`;
+        }
+        pintar(0);
+        window.addEventListener('hf-seek', (e) => pintar(e.detail.time));
+
+        // ── Zoom digital (golpe seco) con su barra en pantalla ──
+        const tl = gsap.timeline({ paused: true });
+        const celdas = '#osd-zoom i';
+        tl.set('#zoom', { scale: 1, filter: 'blur(0px)' }, 0);
+        tl.set('#zoom', { scale: 1.15, filter: 'blur(1.2px)' }, f(114));   // 3.8 s
+        tl.set('#zoom', { scale: 1, filter: 'blur(0px)' }, f(132));        // 4.4 s
+        tl.set('#osd-zoom', { opacity: 0 }, 0);
+        tl.set('#osd-zoom', { opacity: 1 }, f(114));
+        tl.set('#osd-zoom', { opacity: 0 }, f(141));
+        tl.set(celdas, { backgroundColor: 'rgba(255, 255, 255, 0)' }, 0);
+        tl.set(`${celdas}:nth-of-type(-n+7)`, { backgroundColor: '#ffffff' }, f(114));
+        tl.set(celdas, { backgroundColor: 'rgba(255, 255, 255, 0)' }, f(132));
+        tl.set(`${celdas}:nth-of-type(1)`, { backgroundColor: '#ffffff' }, f(132));
+        window.__timelines['main'] = tl;
+      })();
+    </script>
+  </body>
+</html>

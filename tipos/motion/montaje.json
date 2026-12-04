@@ -1,0 +1,10 @@
+{
+  "nota": "Muestra del tipo «Full motion graphics»: un montaje de las muestras de estilo (public/estilos/), que son motion graphics hechos por completo con código.",
+  "portada": 0.9,
+  "cortes": [
+    { "estilo": "cinetico", "desde": 1.5, "dura": 2 },
+    { "estilo": "datos", "desde": 2.9, "dura": 2 },
+    { "estilo": "bauhaus", "desde": 2.9, "dura": 2 },
+    { "estilo": "interfaz", "desde": 2.9, "dura": 2 }
+  ]
+}

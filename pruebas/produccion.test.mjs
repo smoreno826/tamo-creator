@@ -27,7 +27,8 @@ test('produce: el encargo llega con acentos, con sus permisos y fuera de otra se
   const c = L.llamadas.claude().at(-1);
   assert.equal(c.prompt, 'Haz el video: animación y señal ✔');
   assert.equal(path.basename(c.cwd), 'uno');
-  assert.deepEqual(c.heredadas, [], 'no hereda la cuenta, el esfuerzo ni la conexión de otra sesión de Claude');
+  assert.deepEqual(c.heredadas, ['CLAUDE_CODE_ENABLE_TODO_TOOLS'], 'no hereda la cuenta, el esfuerzo ni la conexión de otra sesión de Claude; solo se le pide llevar su lista de pasos');
+  assert.equal(e.acceso, 'protegido');
   for (const a of ['--strict-mcp-config', '.tamo/permisos.json', 'acceptEdits', 'claude-sonnet-5-5']) assert.ok(c.args.includes(a), a);
   assert.ok(!c.args.join(' ').includes('animación'), 'el texto nunca va en la línea de comandos');
 });
@@ -47,6 +48,82 @@ test('responder continúa la misma conversación y conserva la bitácora', async
   assert.equal(e.turno, 2);
   assert.ok(e.lineas.length > antes.lineas.length);
   assert.ok(e.lineas.some((l) => l.tipo === 'usuario' && l.texto === 'Sí, continúa'));
+});
+
+test('la lista de pasos de Claude se vuelve el avance, en sus dos formatos', async () => {
+  await guardar('pasos', {}, 'PASOS-LISTA');
+  assert.equal((await producir('pasos', { estimado: { min: 3, max: 8 } })).codigo, 202);
+  let e = await termino('pasos');
+  assert.deepEqual(e.pasos, [
+    { id: 't1', texto: 'Leer el brief', activo: 'Leyendo el brief', estado: 'completed' },
+    { id: 't2', texto: 'Construir las escenas', activo: 'Construyendo las escenas', estado: 'in_progress' },
+    { id: 't3', texto: 'Renderizar', activo: 'Renderizar', estado: 'pending' },
+  ]);
+  assert.deepEqual(e.estimado, { min: 3, max: 8 });
+  assert.ok(!e.lineas.some((l) => /TodoWrite/.test(l.texto)), 'la lista se ve como avance, no en la bitácora');
+
+  // Al responderle sigue siendo la misma lista, y un estimado sin sentido no se guarda.
+  assert.equal((await S.pedir('/api/responder', { id: 'pasos', texto: 'Continúa', confirmado: true, estimado: { min: 9, max: 2 } })).codigo, 202);
+  e = await termino('pasos');
+  assert.equal(e.turno, 2);
+  assert.deepEqual(e.pasos.map((p) => p.id), ['t1', 't2', 't3']);
+  assert.equal(e.estimado, null);
+
+  await guardar('tareas', {}, 'PASOS-TAREAS');
+  assert.equal((await producir('tareas')).codigo, 202);
+  e = await termino('tareas');
+  assert.deepEqual(e.pasos, [
+    { id: '1', texto: 'Leer el brief', activo: 'Leyendo el brief', estado: 'completed' },
+    { id: '2', texto: 'Construir las escenas', activo: 'Construyendo', estado: 'in_progress' },
+    { id: '3', texto: 'Renderizar', activo: 'Renderizar', estado: 'pending' },
+  ], 'el número de cada tarea llega en su resultado; la que falló al crearse no cuenta');
+  assert.deepEqual([e.fase, e.faseMax, e.escritos], ['render', 5, 1], 'y lo que hace dice en qué fase va');
+  assert.ok(!e.lineas.some((l) => /Task(Create|Update)/.test(l.texto)));
+});
+
+test('el acceso completo se confirma aparte y no afloja los bloqueos', async () => {
+  const antes = L.llamadas.claude().length;
+  const sonidos = path.join(L.lab, 'sonidos');
+  fs.mkdirSync(sonidos, { recursive: true });
+  await guardar('amplio', { acceso: 'completo', audio: 'carpeta', carpetaAudio: sonidos });
+  const listo = (await S.pedir('/api/proyectos/amplio/listo')).datos;
+  assert.deepEqual(listo.errores, []);
+  assert.equal(listo.acceso, 'completo');
+  assert.match(listo.ojo, /no se puede garantizar/, 'dice el límite antes de producir');
+  assert.equal((await producir('amplio')).codigo, 409, 'si la página no dice que lo mostró, no se lanza');
+  assert.equal(L.llamadas.claude().length, antes);
+
+  assert.equal((await producir('amplio', { acceso: 'completo' })).codigo, 202);
+  let e = await termino('amplio');
+  assert.equal(e.acceso, 'completo');
+  let c = L.llamadas.claude().at(-1);
+  assert.ok(c.args.includes('bypassPermissions') && !c.args.includes('acceptEdits'));
+  const { allow, deny } = JSON.parse(fs.readFileSync(path.join(L.proyectos, 'amplio', '.tamo', 'permisos.json'), 'utf8')).permissions;
+  assert.ok(deny.includes('Bash(*higgsfield*)'), 'los comandos de Higgsfield siguen bloqueados');
+  assert.ok(deny.some((r) => /^Edit\(.*proyecto\.json\)$/.test(r)));
+  assert.ok(allow.some((r) => /^Read\(.*sonidos\/\*\*\)$/.test(r)) && deny.some((r) => /^Edit\(.*sonidos\/\*\*\)$/.test(r)), 'tus carpetas siguen en solo lectura');
+
+  // Bajar de nivel es inmediato: lo que siga de esa conversación ya va protegido. Subirlo pide volver a confirmar.
+  await guardar('amplio', { acceso: 'protegido' });
+  assert.equal((await producir('amplio', { acceso: 'completo' })).codigo, 409);
+  assert.equal((await S.pedir('/api/responder', { id: 'amplio', texto: 'Sigue', confirmado: true })).codigo, 202);
+  e = await termino('amplio');
+  assert.equal(e.acceso, 'protegido');
+  c = L.llamadas.claude().at(-1);
+  assert.ok(c.args.includes('acceptEdits') && !c.args.includes('bypassPermissions'));
+});
+
+test('las correcciones se mandan desde la app, sin pasar por la terminal', async () => {
+  await S.pedir('/api/proyectos/corrige', { proyecto: PROYECTO, archivos: { 'PROMPT.md': 'Haz el video', 'CORRECCIONES-v01.md': '# Correcciones de v01.mp4\n\nCambia el título ✔' } });
+  const antes = L.llamadas.claude().length;
+  assert.equal((await producir('corrige', { archivo: 'CORRECCIONES-v09.md' })).codigo, 404, 'un archivo que no existe no lanza nada');
+  assert.equal((await ver('corrige')).activa, null);
+  assert.equal(L.llamadas.claude().length, antes);
+  assert.equal((await producir('corrige', { archivo: 'CORRECCIONES-v01.md', estimado: { min: 1, max: 4 } })).codigo, 202);
+  const e = await termino('corrige');
+  assert.equal(e.archivo, 'CORRECCIONES-v01.md');
+  assert.deepEqual(e.estimado, { min: 1, max: 4 });
+  assert.equal(L.llamadas.claude().at(-1).prompt, '# Correcciones de v01.mp4\n\nCambia el título ✔');
 });
 
 test('sin confirmación, o con un modelo desconocido, no se lanza nada', async () => {
@@ -117,7 +194,8 @@ test('sin sesión de Claude no empieza, y las conexiones dicen la verdad', async
     L.modo({ sinSesion: true });
     const r = await producir('uno');
     assert.equal(r.codigo, 412);
-    assert.match(r.datos.error, /no tiene una sesión iniciada.*claude auth login/);
+    assert.match(r.datos.error, /No se empezó ni se gastó nada.*no tiene una sesión iniciada/);
+    assert.deepEqual((await listo()).faltaSesion, ['claude'], 'la pantalla ofrece iniciar sesión ahí mismo');
     assert.deepEqual([(await conexion()).ok, (await conexion()).sesion], [true, false], 'instalado no significa conectado');
 
     L.modo({ authRara: true });

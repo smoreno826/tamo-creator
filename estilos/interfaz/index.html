@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del estilo «Producto e interfaz» de TAMO CREATOR. Ciclo de 6 s que se repite sin corte. -->
+    <meta name="tamo:portada" content="3.9" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --fondo: #eef0f4;
+        --tinta: #0f172a;
+        --indigo: #4f46e5;
+        --tenue: #5b6477;
+        --blanco: #ffffff;
+        --ui: 'Inter', sans-serif;
+        --mono: 'IBM Plex Mono', monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--fondo); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: var(--ui); color: var(--tinta); font-variant-numeric: tabular-nums; }
+      .capa { position: absolute; inset: 0; }
+
+      /* Fondo claro con una retícula de puntos muy tenue. */
+      #fondo { background-color: var(--fondo); background-image: radial-gradient(circle at 2.5px 2.5px, rgba(15, 23, 42, 0.15) 2px, transparent 2.75px); background-size: 48px 48px; background-position: 21.5px 21.5px; }
+
+      /* Escenario: la cámara acerca en 2D; el plano lleva la inclinación 3D. */
+      #camara { position: absolute; inset: 0; perspective: 1600px; perspective-origin: 50% 50%; }
+      #plano { position: absolute; inset: 0; transform: rotateX(8deg) rotateY(-10deg); transform-origin: 50% 50%; }
+
+      #tarjeta { position: absolute; left: 550px; top: 300px; width: 820px; }
+      #tarjeta-caja { background: var(--blanco); border-radius: 28px; padding: 56px; display: flex; flex-direction: column;
+        box-shadow: 0 60px 120px -40px rgba(15, 23, 42, 0.30), 0 24px 48px -24px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.05); }
+      .fila { display: flex; align-items: center; justify-content: space-between; }
+      #cabeza h2 { font: 700 46px/1 var(--ui); letter-spacing: -0.02em; }
+      #cabeza .meta { font: 500 30px/1 var(--ui); color: var(--tenue); letter-spacing: 0.01em; }
+      #division { height: 2px; background: rgba(15, 23, 42, 0.07); margin: 38px 0; }
+      .etiqueta { font: 500 34px/1 var(--ui); letter-spacing: -0.01em; }
+
+      #interruptor { position: relative; width: 96px; height: 56px; border-radius: 28px; background: rgba(15, 23, 42, 0.16); }
+      #perilla { position: absolute; left: 6px; top: 6px; width: 44px; height: 44px; border-radius: 50%; background: var(--blanco); box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25); }
+
+      #render { margin-top: 50px; }
+      #render .fila { margin-bottom: 22px; }
+      #porcentaje { font: 600 34px/1 var(--ui); color: var(--tenue); }
+      #barra { position: relative; height: 12px; border-radius: 6px; background: rgba(15, 23, 42, 0.08); overflow: hidden; }
+      #barra-lleno { position: absolute; inset: 0; border-radius: 6px; background: var(--indigo); }
+
+      #boton { position: relative; height: 104px; margin-top: 54px; }
+      #boton-fondo { position: absolute; inset: 0; border-radius: 22px; background: var(--indigo); }
+      .boton-txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 14px; font: 600 38px/1 var(--ui); color: var(--blanco); letter-spacing: -0.01em; }
+      .boton-txt svg { width: 34px; height: 34px; }
+      #txt-exportando, #txt-listo { opacity: 0; }
+      #txt-listo { left: 214px; right: 214px; }
+
+      /* Aviso que entra por la derecha. */
+      #aviso { position: absolute; left: 1238px; top: 148px; width: 470px; }
+      #aviso-caja { display: flex; align-items: center; gap: 24px; padding: 26px 30px; background: var(--blanco); border-radius: 22px;
+        box-shadow: 0 30px 60px -24px rgba(15, 23, 42, 0.30), 0 0 0 1px rgba(15, 23, 42, 0.05); }
+      #aviso-icono { flex: none; width: 56px; height: 56px; border-radius: 50%; background: var(--indigo); display: grid; place-items: center; }
+      #aviso-icono svg { width: 30px; height: 30px; }
+      #aviso-titulo { font: 600 32px/1.15 var(--ui); letter-spacing: -0.01em; }
+      #aviso-sub { font: 500 30px/1.2 var(--ui); color: var(--tenue); margin-top: 6px; }
+
+      /* Cursor en SVG: la punta está en (4, 4). */
+      #cursor { position: absolute; left: -4px; top: -4px; width: 48px; height: 68px; }
+      #cursor svg { display: block; width: 48px; height: 68px; overflow: visible; filter: drop-shadow(0 6px 8px rgba(15, 23, 42, 0.28)); }
+
+      .rotulo { position: absolute; font: 500 28px/1 var(--mono); letter-spacing: 0.14em; color: var(--tenue); }
+      #rotulo-estilo { left: 96px; top: 84px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080">
+      <div id="fondo" class="clip capa" data-start="0" data-duration="6" data-track-index="0" data-layout-ignore></div>
+
+      <div id="escena" class="clip capa" data-start="0" data-duration="6" data-track-index="1">
+        <div id="camara">
+          <div id="plano">
+            <div id="tarjeta">
+              <div id="tarjeta-caja">
+                <div class="fila" id="cabeza"><h2>Tu proyecto</h2><span class="meta">00:20 · 16:9</span></div>
+                <div id="division" class="fila-sola"></div>
+                <div class="fila" id="musica"><span class="etiqueta">Música de fondo</span><div id="interruptor"><i id="perilla"></i></div></div>
+                <div id="render">
+                  <div class="fila"><span class="etiqueta">Render</span><span id="porcentaje"><span id="pct">0</span> %</span></div>
+                  <div id="barra"><i id="barra-lleno"></i></div>
+                </div>
+                <div id="boton">
+                  <div id="boton-fondo">
+                    <span class="boton-txt" id="txt-exportar">Exportar</span>
+                    <span class="boton-txt" id="txt-exportando">Exportando…</span>
+                    <span class="boton-txt" id="txt-listo">Listo<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11" /></svg></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="aviso">
+              <div id="aviso-caja">
+                <i id="aviso-icono"><svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11" /></svg></i>
+                <div><p id="aviso-titulo">Video exportado</p><p id="aviso-sub">v01.mp4 · 00:20</p></div>
+              </div>
+            </div>
+
+            <div id="cursor" data-layout-allow-overflow>
+              <svg viewBox="0 0 24 34"><path d="M2 2 L2 27 L8.2 21.4 L12.3 30.6 L16.4 28.8 L12.4 19.8 L20.6 19.8 Z" fill="#0f172a" stroke="#ffffff" stroke-width="1.8" stroke-linejoin="round" /></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p id="rotulo-estilo" class="clip rotulo" data-start="0" data-duration="6" data-track-index="2"><span>PRODUCTO E INTERFAZ</span></p>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const INDIGO = '#4f46e5';
+      // Puntos de acción, en coordenadas del plano (la punta del cursor).
+      const INTERRUPTOR = { x: 1240, y: 520 };
+      const BOTON = { x: 1092, y: 788 };
+
+      // 1 · La tarjeta sube 40 px y aparece; sus filas se ensamblan escalonadas.
+      tl.fromTo('#tarjeta', { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: 'power4.out' }, 0);
+      tl.fromTo('#tarjeta-caja > *', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, ease: 'power3.out', stagger: 0.06 }, 0.14);
+
+      // 2 · El cursor entra desde abajo a la derecha y viaja al interruptor con power2.inOut
+      //     (la y arranca un poco después que la x: el trazo se curva como el de una mano).
+      tl.fromTo('#cursor', { x: 1980, opacity: 1 }, { x: INTERRUPTOR.x, duration: 0.6, ease: 'power2.inOut' }, 1.08);
+      tl.fromTo('#cursor', { y: 1260 }, { y: INTERRUPTOR.y, duration: 0.54, ease: 'power2.inOut' }, 1.14);
+      // Clic: el cursor se hunde a 0.92 y regresa en 0.15 s; el interruptor se enciende.
+      tl.fromTo('#cursor', { scale: 1, transformOrigin: '4px 4px' }, { scale: 0.92, duration: 0.06, ease: 'power2.out' }, 1.72);
+      tl.to('#cursor', { scale: 1, duration: 0.09, ease: 'power2.out' }, 1.78);
+      tl.fromTo('#perilla', { x: 0 }, { x: 40, duration: 0.3, ease: 'power3.inOut' }, 1.76);
+      tl.fromTo('#interruptor', { backgroundColor: 'rgba(15, 23, 42, 0.16)' }, { backgroundColor: INDIGO, duration: 0.25, ease: 'power2.out' }, 1.76);
+
+      // 3 · Al botón «Exportar»: clic, el texto cambia y la barra se llena con su porcentaje.
+      tl.to('#cursor', { x: BOTON.x, duration: 0.5, ease: 'power2.inOut' }, 2.0);
+      tl.to('#cursor', { y: BOTON.y, duration: 0.46, ease: 'power2.inOut' }, 2.04);
+      tl.to('#cursor', { scale: 0.92, duration: 0.06, ease: 'power2.out' }, 2.52);
+      tl.to('#cursor', { scale: 1, duration: 0.09, ease: 'power2.out' }, 2.58);
+      tl.fromTo('#boton', { scale: 1 }, { scale: 0.985, duration: 0.06, ease: 'power2.out' }, 2.52);
+      tl.to('#boton', { scale: 1, duration: 0.12, ease: 'power2.out' }, 2.58);
+      // El texto rueda: el anterior sube y se va, el nuevo llega desde abajo.
+      tl.to('#txt-exportar', { y: -14, opacity: 0, duration: 0.12, ease: 'power2.in' }, 2.56);
+      tl.fromTo('#txt-exportando', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.22, ease: 'power3.out' }, 2.66);
+      tl.fromTo('#barra-lleno', { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 0.55, ease: 'power1.inOut' }, 2.64);
+      tl.fromTo('#pct', { textContent: 0 }, { textContent: 100, snap: { textContent: 1 }, duration: 0.55, ease: 'power1.inOut' }, 2.64);
+      tl.fromTo('#porcentaje', { color: '#5b6477' }, { color: '#0f172a', duration: 0.2 }, 2.64);
+
+      // 4 · El botón se transforma en «Listo» (ancho y texto).
+      tl.fromTo('#boton-fondo', { clipPath: 'inset(0px 0px 0px 0px round 22px)' }, { clipPath: 'inset(0px 214px 0px 214px round 52px)', duration: 0.42, ease: 'power3.inOut' }, 3.2);
+      tl.to('#txt-exportando', { y: -14, opacity: 0, duration: 0.12, ease: 'power2.in' }, 3.2);
+      tl.fromTo('#txt-listo', { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.26, ease: 'power3.out' }, 3.36);
+
+      // 5 · Aviso desde el borde derecho, arriba.
+      tl.fromTo('#aviso', { x: 140, opacity: 0 }, { x: 0, opacity: 1, duration: 0.7, ease: 'power4.out' }, 3.4);
+
+      // Cámara: acercamientos suaves al punto de cada acción y regreso para mostrar el aviso.
+      tl.fromTo('#camara', { scale: 1, x: 0, y: 0 }, { scale: 1.04, x: -30, y: 6, duration: 0.9, ease: 'power2.inOut' }, 0.95);
+      tl.to('#camara', { scale: 1.06, x: -6, y: -28, duration: 0.8, ease: 'power2.inOut' }, 1.95);
+      tl.to('#camara', { scale: 1, x: 0, y: 0, duration: 0.9, ease: 'power2.inOut' }, 3.3);
+
+      // 6 · Salida: el aviso se va, el cursor sale y la tarjeta se hunde y se desvanece.
+      tl.to('#aviso', { x: 100, opacity: 0, duration: 0.35, ease: 'power3.in' }, 4.8);
+      tl.to('#cursor', { x: 1640, y: 1400, duration: 0.42, ease: 'power3.in' }, 4.8);
+      tl.to('#cursor', { opacity: 0, duration: 0.04 }, 5.2);
+      tl.to('#tarjeta', { y: 40, opacity: 0, duration: 0.5, ease: 'power3.in' }, 4.95);
+
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

@@ -12,3 +12,17 @@ proyectos/*
 skills/local/
 
 .claude/settings.local.json
+
+# Archivos de trabajo de Hyperframes al revisar o renderizar las muestras de estilo.
+estilos/*/.hyperframes/
+estilos/*/renders/
+
+# Archivos de trabajo de Hyperframes al revisar o renderizar las muestras de los tipos de video.
+tipos/*/.hyperframes/
+tipos/*/renders/
+
+# Guía local para Codex: no se publica.
+AGENTS.md
+
+# El video de demostración del producto se arma aparte; no forma parte de la app.
+video-demo/

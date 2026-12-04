@@ -1,9 +1,13 @@
 import { esc, api, ir, avisar } from '../main.js';
-import { TIPOS } from '../data/opciones.js';
-import { montarPreviews } from '../previews/previews.js';
+import { TIPOS, ESTILOS } from '../data/opciones.js';
+import { htmlMuestra, montarMuestras, botonMuestras } from './muestras.js';
+
+// Seis estilos que se ven muy distintos entre sí: lo primero que ve quien abre la app.
+const EN_PORTADA = ['cinetico', 'cromo', 'editorial', 'neon', 'interfaz', 'particulas'];
 
 export function render(app) {
   const borrador = app.proyecto?.tipo;
+  const muestras = EN_PORTADA.map((id) => ESTILOS.find((e) => e.id === id)).filter(Boolean);
   return `
   <section class="hero">
     <div class="hero__texto">
@@ -13,13 +17,17 @@ export function render(app) {
       <div class="fila">
         <button class="btn" data-ir="nuevo" data-nuevo>Crear un video</button>
         ${borrador ? '<button class="btn btn--linea" data-ir="nuevo">Seguir con mi borrador</button>' : ''}
+        <a class="enlace" href="#/bienvenida?luego=inicio">Consejos antes de empezar</a>
       </div>
       <ul class="promesas mono">
         <li>Sin cobros de la app</li><li>Tus cuentas, tus límites</li><li>Costo estimado antes de lanzar</li>
       </ul>
     </div>
-    <div class="hero__muestra" aria-hidden="true">
-      ${TIPOS.slice(0, 6).map((t) => `<figure><canvas data-preview="${t.preview}"></canvas><figcaption class="mono">${esc(t.titulo)}</figcaption></figure>`).join('')}
+    <div class="hero__lado">
+      <div class="hero__muestra" aria-hidden="true">
+        ${muestras.map((e) => `<figure data-muestra>${htmlMuestra(e.id)}<figcaption class="mono">${esc(e.titulo)}</figcaption></figure>`).join('')}
+      </div>
+      ${botonMuestras()}
     </div>
   </section>
 
@@ -40,7 +48,7 @@ export function render(app) {
 }
 
 export function montar(el, app) {
-  montarPreviews(el);
+  const apagar = montarMuestras(el);
   el.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => { if ('nuevo' in b.dataset) app.nuevo(); ir(b.dataset.ir); }));
   const lista = el.querySelector('#lista-proyectos');
   api('/api/proyectos').then((ps) => {
@@ -55,4 +63,5 @@ export function montar(el, app) {
       try { await app.abrir(b.dataset.id); ir('storyboard'); } catch (e) { avisar(e.message, true); }
     }));
   }).catch(() => { lista.innerHTML = '<p class="tenue">No se pudo leer la carpeta de proyectos. ¿Está corriendo el servidor local?</p>'; });
+  return apagar;
 }

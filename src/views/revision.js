@@ -1,7 +1,8 @@
-import { esc, avisar, copiar, api } from '../main.js';
-import { correccionesMd, ajustesTexto, comando, tc } from '../lib/brief.js';
+import { esc, avisar, api } from '../main.js';
+import { correccionesMd, ajustesTexto, tc } from '../lib/brief.js';
 import { claveDe, revisionDe, cuantasCorrecciones, baseDe } from '../lib/revisiones.js';
 import { estimar, fmtPct } from '../lib/estimador.js';
+import { htmlProduccion, montarProduccion } from './produccion.js';
 
 const VERDE = '#5fe08a';
 const HERRAMIENTAS = [
@@ -49,7 +50,7 @@ function panelParametros(app, revision) {
 }
 
 export function render(app) {
-  const p = app.proyecto;
+  const p = app.proyecto, claude = p.plataforma === 'claude';
   return `
   <section class="bloque rv">
     <div class="bloque__cab"><div><p class="sobre mono">Revisión</p><h1>${esc(p.nombre || 'Marca lo que no te gustó')}</h1></div>
@@ -91,15 +92,22 @@ export function render(app) {
         <details class="plegable" open><summary>Parámetros de corrección</summary><div id="rv-params">${panelParametros(app, null)}</div></details>
         <div class="rv__enviar">
           <p class="mono tenue" id="rv-costo"></p>
-          <button class="btn" id="rv-guardar">Guardar correcciones</button>
-          <div id="rv-cmd-caja" hidden>
-            <p class="tenue">Para mandarlas, abre una terminal y copia los comandos uno por uno. Esto usa tu cuenta.</p>
-            <div class="cmd"><code id="rv-cd"></code><button class="btn btn--mini btn--linea" data-copiar-de="rv-cd">Copiar</button></div>
-            <div class="cmd"><code id="rv-cmd"></code><button class="btn btn--mini btn--linea" data-copiar-de="rv-cmd">Copiar</button></div>
+          <div class="fila">
+            ${claude ? '<button class="btn" id="rv-mandar">Revisar y mandar</button>' : ''}
+            <button class="btn ${claude ? 'btn--linea' : ''}" id="rv-guardar">${claude ? 'Solo guardar' : 'Guardar correcciones'}</button>
           </div>
         </div>
       </aside>
     </div>
+  </section>
+
+  <section class="bloque rv-envio" id="rv-envio" tabindex="-1" hidden>
+    <p class="sobre mono">Cuando termines de marcar</p>
+    <h2>${claude ? 'Mandar las correcciones a Claude' : 'Mandar las correcciones a Codex'}</h2>
+    <p class="intro">${claude
+      ? 'No necesitas abrir la terminal. Claude recibe cada corrección con su segundo exacto y la captura con tu trazo, corrige solo eso y entrega una versión nueva en <code>exports/</code>.'
+      : 'Codex recibe cada corrección con su segundo exacto y la captura con tu trazo. Primero guarda las correcciones; después copia los comandos en tu terminal.'}</p>
+    <div id="rv-produccion"></div>
   </section>`;
 }
 
@@ -110,6 +118,7 @@ export function montar(el, app) {
   const g = lienzo.getContext('2d');
   let herr = 'circulo', dibujando = null, sel = null, nombreVideo = '', vivo = true, urlLocal = null;
   let rev = null, esLocal = false; // correcciones y ajustes de la versión abierta: cada versión tiene los suyos
+  let panel = null; // el panel para mandar las correcciones de la versión abierta
   const notas = () => rev?.correcciones || [];
   const params = $('#rv-params');
   const fps = () => p.fps || 30;
@@ -119,10 +128,20 @@ export function montar(el, app) {
   function cargar(url, nombre, local = false) {
     video.src = url; nombreVideo = nombre; esLocal = local; sel = null; dibujando = null; llamada.hidden = true;
     rev = revisionDe(p, claveDe(nombre, local));
-    $('#rv-vacio').hidden = true; $('#rv-cmd-caja').hidden = true;
+    $('#rv-vacio').hidden = true;
     $('#rv-version').textContent = `Estas correcciones y parámetros son solo de ${nombre}.`;
     params.innerHTML = panelParametros(app, rev);
-    pintarNotas(); app.guardarBorrador();
+    pintarNotas(); app.guardarBorrador(); montarEnvio();
+  }
+  /** Cada versión tiene su documento de correcciones: el panel para mandarlo se arma al abrirla. */
+  function montarEnvio() {
+    panel?.desmontar(); panel = null;
+    const bloque = $('#rv-envio'), caja = $('#rv-produccion');
+    bloque.hidden = !rev || !p.id;
+    if (bloque.hidden) { caja.innerHTML = ''; return; }
+    const archivo = `CORRECCIONES-${baseDe(nombreVideo, esLocal)}.md`;
+    caja.innerHTML = htmlProduccion(app, { archivo, modo: 'corregir' });
+    panel = montarProduccion(caja, app, { guardar: () => guardarCorrecciones(true), archivo, modo: 'corregir' });
   }
   function pintarOpciones() {
     for (const o of $('#rv-fuente').options) {
@@ -132,12 +151,26 @@ export function montar(el, app) {
       if (o.textContent !== t) o.textContent = t;
     }
   }
-  if (p.id) api(`/api/proyectos/${p.id}`).then((d) => {
+  let conocidos = null; // nombres de las versiones que ya estaban en la lista
+  /** Lee las versiones del proyecto. Abre la más nueva al entrar y cuando aparece una que no estaba (Claude acaba de entregarla). */
+  async function cargarVersiones() {
+    if (!p.id) return;
+    let d = null;
+    try { d = await api(`/api/proyectos/${p.id}`); } catch { return; }
+    if (!vivo) return;
+    const hayNueva = !conocidos || d.videos.some((v) => !conocidos.has(v.nombre));
+    conocidos = new Set(d.videos.map((v) => v.nombre));
     const s = $('#rv-fuente');
     s.innerHTML = (d.videos.length ? '' : '<option value="">Aún no hay videos en exports/</option>') + d.videos.map((v) => `<option value="${esc(v.url)}" data-nombre="${esc(v.nombre)}">${esc(v.nombre)}</option>`).join('');
     pintarOpciones();
-    if (d.videos.length) { const u = d.videos[d.videos.length - 1]; s.value = u.url; cargar(u.url, u.nombre); }
-  }).catch(() => {});
+    const ultima = d.videos.at(-1);
+    if (ultima && hayNueva) { s.value = ultima.url; cargar(ultima.url, ultima.nombre); }
+    else if (!esLocal) { const o = [...s.options].find((x) => x.dataset.nombre === nombreVideo); if (o) s.value = o.value; }
+  }
+  cargarVersiones();
+  // Cuando Claude termina (o cierras la ventana de producción), la versión nueva aparece sin recargar la pantalla.
+  const alProducir = (ev) => { if (vivo && ev.detail?.id === p.id && !['preparando', 'trabajando', 'deteniendo'].includes(ev.detail.estado)) cargarVersiones(); };
+  window.addEventListener('tamo:produccion', alProducir);
   $('#rv-fuente').addEventListener('change', (e) => { if (e.target.value) cargar(e.target.value, e.target.selectedOptions[0].dataset.nombre); });
   $('#rv-archivo').addEventListener('change', (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -260,7 +293,9 @@ export function montar(el, app) {
   linea.addEventListener('pointerdown', (ev) => { if (ev.target.classList.contains('marca') || !dur()) return; linea.setPointerCapture(ev.pointerId); elegir(null); buscar(ev); linea.onpointermove = buscar; });
   linea.addEventListener('pointerup', () => { linea.onpointermove = null; });
   const teclas = (ev) => {
+    if (document.documentElement.classList.contains('con-foco')) return; // la ventana de producción está encima: las teclas son suyas
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
+    if (ev.target.closest?.('button, a, summary') && !ev.target.closest('.rv__izq')) return; // fuera del visor, un botón conserva su barra espaciadora
     if (ev.code === 'Space') { ev.preventDefault(); alternar(); }
     if (ev.key === 'ArrowRight') { ev.preventDefault(); paso(ev.shiftKey ? 1 : 1 / fps()); }
     if (ev.key === 'ArrowLeft') { ev.preventDefault(); paso(ev.shiftKey ? -1 : -1 / fps()); }
@@ -298,15 +333,20 @@ export function montar(el, app) {
     }
     return img;
   }
-  $('#rv-guardar').addEventListener('click', async (ev) => {
-    if (!rev) return avisar('Primero abre la versión que quieres corregir.', true);
+  /**
+   * Escribe en la carpeta del proyecto el documento de correcciones de la versión abierta y sus capturas.
+   * `paraMandar`: lo va a leer Claude enseguida, así que no se aceptan marcas sin texto (gastaría un turno en preguntar).
+   */
+  async function guardarCorrecciones(paraMandar = false) {
+    if (!rev) throw new Error('Primero abre la versión que quieres corregir.');
     const grupos = app.parametros?.grupos || [];
     // Se fija la versión desde el inicio: aunque tarde en sacar las capturas, no se mezcla con otra.
     const revision = rev, nombre = nombreVideo, local = esLocal;
-    if (!revision.correcciones.length && !ajustesTexto(revision.ajustes, grupos).length) return avisar('No hay nada que guardar: marca algo o mueve un parámetro.', true);
-    if (!p.id) return avisar('Este video no pertenece a un proyecto. Crea uno en «Crear» para guardar las correcciones.', true);
+    if (!revision.correcciones.length && !ajustesTexto(revision.ajustes, grupos).length) throw new Error('Todavía no hay correcciones: marca algo en el video o mueve un parámetro.');
+    if (!p.id) throw new Error('Este video no pertenece a un proyecto. Crea uno en «Crear» para guardar las correcciones.');
     const sinTexto = revision.correcciones.filter((c) => !c.texto?.trim()).length;
-    const bloquear = [ev.currentTarget, $('#rv-fuente'), $('#rv-archivo')];
+    if (paraMandar && sinTexto) throw new Error(`${sinTexto === 1 ? 'Hay 1 marca sin texto' : `Hay ${sinTexto} marcas sin texto`}. Escribe qué cambiar o quítala${sinTexto === 1 ? '' : 's'} antes de mandar: así Claude no gasta un turno en preguntarte.`);
+    const bloquear = [$('#rv-guardar'), $('#rv-mandar'), $('#rv-fuente'), $('#rv-archivo')].filter(Boolean);
     bloquear.forEach((x) => { x.disabled = true; });
     try {
       elegir(null);
@@ -314,16 +354,29 @@ export function montar(el, app) {
       const img = dur() ? await capturas(base, revision) : {};
       p.etapa = 'correccion';
       await app.guardar({ [doc]: correccionesMd(p, { nombre, local, revision, grupos }) }, img);
-      $('#rv-cmd-caja').hidden = false;
-      $('#rv-cd').textContent = `cd "${p.carpeta}"`;
-      $('#rv-cmd').textContent = comando(p, doc);
-      const n = Object.keys(img).length;
+      return { doc, capturas: Object.keys(img).length, sinTexto };
+    } finally { bloquear.forEach((x) => { x.disabled = false; }); }
+  }
+  $('#rv-guardar').addEventListener('click', async () => {
+    try {
+      const { doc, capturas: n, sinTexto } = await guardarCorrecciones();
+      await panel?.actualizar();
       avisar(sinTexto ? `Guardado. Ojo: ${sinTexto === 1 ? 'hay 1 marca' : `hay ${sinTexto} marcas`} sin texto.` : `Guardado: ${doc}${n ? ` y ${n} ${n === 1 ? 'captura' : 'capturas'}` : ''}.`, Boolean(sinTexto));
-    } catch (e) { avisar(`No se pudo guardar: ${e.message}`, true); }
-    bloquear.forEach((x) => { x.disabled = false; });
+    } catch (e) { avisar(e.message, true, 8000); }
   });
-  $('#rv-cmd-caja').addEventListener('click', (ev) => { const de = ev.target.dataset.copiarDe; if (de) copiar($(`#${de}`).textContent); });
+  // «Revisar y mandar» baja al panel: ahí se ve qué podrá hacer Claude y se confirma antes de usar la cuenta.
+  $('#rv-mandar')?.addEventListener('click', () => {
+    if (!rev) return avisar('Primero abre la versión que quieres corregir.', true);
+    if (!p.id) return avisar('Este video no pertenece a un proyecto. Crea uno en «Crear» para mandar las correcciones.', true);
+    const bloque = $('#rv-envio');
+    bloque.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    bloque.focus({ preventScroll: true });
+  });
 
   medir(); pintarNotas(); requestAnimationFrame(cuadro);
-  return () => { vivo = false; ro.disconnect(); document.removeEventListener('keydown', teclas); video.pause(); if (urlLocal) URL.revokeObjectURL(urlLocal); };
+  return () => {
+    vivo = false; ro.disconnect(); panel?.desmontar();
+    document.removeEventListener('keydown', teclas); window.removeEventListener('tamo:produccion', alProducir);
+    video.pause(); if (urlLocal) URL.revokeObjectURL(urlLocal);
+  };
 }

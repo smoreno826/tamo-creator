@@ -4,8 +4,18 @@
     {
       "name": "tamo-creator",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["server/index.mjs"],
+      "runtimeArgs": [
+        "server/index.mjs"
+      ],
       "port": 5180
+    },
+    {
+      "name": "tamo-laboratorio",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "pruebas/laboratorio.mjs"
+      ],
+      "port": 5190
     }
   ]
 }

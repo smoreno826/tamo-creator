@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del estilo «Gradiente líquido» de TAMO CREATOR. Ciclo de 6 s que se repite sin corte:
+         cada mancha recorre una curva de seno y coseno con periodo de 6 s, así que el último cuadro empata con el primero. -->
+    <meta name="tamo:portada" content="2.5" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --fondo: #0d0b1f;
+        --violeta: #7b5cff;
+        --coral: #ff7a59;
+        --rosa: #ffd1e8;
+        --tinta: #fffaf6;
+        --texto: 'Outfit', sans-serif;
+        --mono: 'IBM Plex Mono', monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--fondo); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: var(--texto); color: var(--tinta); }
+      .capa { position: absolute; inset: 0; }
+
+      /* Campo de color: --t (segundos) lo mueve la línea de tiempo; cada mancha lo convierte en posición con sin() y cos(). */
+      #campo { position: absolute; inset: 0; background: var(--fondo); isolation: isolate; --t: 0; }
+      #oleaje { position: absolute; inset: 0; }
+      .mancha {
+        position: absolute;
+        left: calc(var(--cx) - var(--d) / 2);
+        top: calc(var(--cy) - var(--d) / 2);
+        width: var(--d);
+        height: var(--d);
+        border-radius: 50%;
+        filter: blur(80px);
+        transform:
+          translate(
+            calc(var(--ax) * sin(calc(var(--t) * 60deg + var(--fx)))),
+            calc(var(--ay) * cos(calc(var(--t) * var(--ky) * 60deg + var(--fy))))
+          )
+          scale(calc(1 + var(--as) * sin(calc(var(--t) * 60deg + var(--fs)))));
+      }
+      .mancha.violeta { background: radial-gradient(closest-side, rgba(123, 92, 255, 1) 0%, rgba(123, 92, 255, 0.82) 30%, rgba(123, 92, 255, 0.42) 62%, rgba(123, 92, 255, 0.12) 84%, rgba(123, 92, 255, 0) 100%); }
+      .mancha.coral { background: radial-gradient(closest-side, rgba(255, 122, 89, 1) 0%, rgba(255, 122, 89, 0.8) 30%, rgba(255, 122, 89, 0.4) 62%, rgba(255, 122, 89, 0.1) 84%, rgba(255, 122, 89, 0) 100%); }
+      .mancha.rosa { background: radial-gradient(closest-side, rgba(255, 209, 232, 1) 0%, rgba(255, 209, 232, 0.74) 30%, rgba(255, 209, 232, 0.36) 60%, rgba(255, 209, 232, 0.1) 84%, rgba(255, 209, 232, 0) 100%); filter: blur(76px); }
+      #m1 { --cx: 600px; --cy: 400px; --d: 1100px; --ax: 190px; --ay: 110px; --ky: 1; --fx: 0deg; --fy: 0deg; --as: 0.06; --fs: 90deg; }
+      #m2 { --cx: 1420px; --cy: 780px; --d: 1000px; --ax: 170px; --ay: 110px; --ky: 2; --fx: 150deg; --fy: 40deg; --as: 0.08; --fs: 200deg; opacity: 0.9; }
+      #m3 { --cx: 1300px; --cy: 210px; --d: 720px; --ax: 210px; --ay: 90px; --ky: 1; --fx: 250deg; --fy: 200deg; --as: 0.1; --fs: 300deg; opacity: 0.95; }
+      #m4 { --cx: 820px; --cy: 1010px; --d: 900px; --ax: 220px; --ay: 80px; --ky: 2; --fx: 70deg; --fy: 130deg; --as: 0.07; --fs: 20deg; opacity: 0.62; }
+
+      /* Tarjeta de vidrio esmerilado */
+      #tarjeta {
+        position: absolute; left: 370px; top: 260px; width: 1180px; height: 560px;
+        border-radius: 32px;
+        background: linear-gradient(160deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.07) 55%, rgba(255, 255, 255, 0.05) 100%);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        -webkit-backdrop-filter: blur(48px) saturate(1.45) brightness(0.8);
+        backdrop-filter: blur(48px) saturate(1.45) brightness(0.8);
+        box-shadow: 0 40px 120px rgba(6, 4, 20, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      }
+      #modo { position: absolute; left: 88px; top: 92px; display: flex; align-items: center; gap: 18px; font: 500 28px/1 var(--mono); letter-spacing: 0.2em; color: rgba(255, 250, 246, 0.8); }
+      #modo i { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--rosa); }
+      #titulo { position: absolute; left: 80px; top: 170px; font: 500 168px/1 var(--texto); letter-spacing: -0.025em; color: var(--tinta); }
+      #sub { position: absolute; left: 88px; top: 382px; font: 400 50px/1.5 var(--texto); color: rgba(255, 250, 246, 0.8); }
+
+      /* Indicador de respiración */
+      #aro { position: absolute; left: 790px; top: 130px; width: 300px; height: 300px; }
+      #aro svg { position: absolute; inset: 0; width: 300px; height: 300px; overflow: visible; }
+      #pista { fill: none; stroke: rgba(255, 255, 255, 0.2); stroke-width: 4; }
+      #progreso { fill: none; stroke: var(--rosa); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 100 100; }
+      #disco { fill: url(#brillo); }
+      .fase { position: absolute; inset: 0; display: grid; place-items: center; font: 500 28px/1 var(--mono); letter-spacing: 0.2em; color: var(--tinta); padding-left: 0.2em; }
+
+      /* Grano fijo, apenas perceptible */
+      #grano {
+        position: absolute; inset: 0; opacity: 0.06; mix-blend-mode: overlay;
+        background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+      }
+
+      .rotulo { position: absolute; font: 500 28px/1 var(--mono); letter-spacing: 0.14em; color: rgba(255, 250, 246, 0.72); }
+      #rotulo-estilo { left: 96px; top: 84px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080">
+      <div id="fondo" class="clip capa" data-start="0" data-duration="6" data-track-index="0" data-layout-ignore>
+        <div id="campo">
+          <div id="oleaje">
+            <div id="m1" class="mancha violeta"></div>
+            <div id="m4" class="mancha coral"></div>
+            <div id="m2" class="mancha coral"></div>
+            <div id="m3" class="mancha rosa"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="vidrio" class="clip capa" data-start="0" data-duration="6" data-track-index="1">
+        <div id="tarjeta">
+          <div id="modo"><i></i>MODO CALMA</div>
+          <div id="titulo">Respira.</div>
+          <div id="sub">Tu día, más ligero.</div>
+          <div id="aro">
+            <svg viewBox="0 0 300 300">
+              <defs>
+                <radialGradient id="brillo">
+                  <stop offset="0" stop-color="#ffd1e8" stop-opacity="0.34" />
+                  <stop offset="0.6" stop-color="#ffd1e8" stop-opacity="0.14" />
+                  <stop offset="1" stop-color="#ffd1e8" stop-opacity="0" />
+                </radialGradient>
+              </defs>
+              <circle id="disco" cx="150" cy="150" r="70" />
+              <circle id="pista" cx="150" cy="150" r="146" />
+              <circle id="progreso" cx="150" cy="150" r="146" pathLength="100" transform="rotate(-90 150 150)" />
+            </svg>
+            <div id="inhala" class="fase">INHALA</div>
+            <div id="exhala" class="fase">EXHALA</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="textura" class="clip capa" data-start="0" data-duration="6" data-track-index="2" data-layout-ignore>
+        <div id="grano"></div>
+      </div>
+
+      <div id="rotulo-estilo" class="clip rotulo" data-start="0" data-duration="6" data-track-index="3">GRADIENTE LÍQUIDO</div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // Reloj del campo de color: 0 → 6 s a velocidad constante; las manchas cierran su curva justo en 6 s.
+      tl.fromTo('#campo', { '--t': 0 }, { '--t': 6, duration: 6, ease: 'none' }, 0);
+
+      // Inhala (1.0–4.0 s): el anillo se llena y el color se expande un poco. Exhala (4.5–5.5 s): todo regresa.
+      tl.fromTo('#oleaje', { scale: 1 }, { scale: 1.06, duration: 3, ease: 'sine.inOut' }, 1.0);
+      tl.to('#oleaje', { scale: 1, duration: 1, ease: 'sine.inOut' }, 4.5);
+
+      tl.fromTo('#progreso', { opacity: 0 }, { opacity: 1, duration: 0.01 }, 1.0);
+      tl.fromTo('#progreso', { strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: 3, ease: 'sine.inOut' }, 1.0);
+      tl.to('#progreso', { strokeDashoffset: -100, duration: 1, ease: 'sine.inOut' }, 4.5);
+      tl.to('#progreso', { opacity: 0, duration: 0.01 }, 5.5);
+
+      tl.fromTo('#disco', { attr: { r: 70 }, opacity: 0.45 }, { attr: { r: 140 }, opacity: 1, duration: 3, ease: 'sine.inOut' }, 1.0);
+      tl.to('#disco', { attr: { r: 70 }, opacity: 0.45, duration: 1, ease: 'sine.inOut' }, 4.5);
+
+      // La palabra de la fase cambia en su lugar, sin moverse.
+      tl.fromTo('#inhala', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.45, ease: 'power2.out' }, 0.95);
+      tl.to('#inhala', { opacity: 0, filter: 'blur(6px)', duration: 0.25, ease: 'power2.in' }, 4.28);
+      tl.fromTo('#exhala', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.4, ease: 'power2.out' }, 4.5);
+      tl.to('#exhala', { opacity: 0, filter: 'blur(6px)', duration: 0.25, ease: 'power2.in' }, 5.3);
+
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

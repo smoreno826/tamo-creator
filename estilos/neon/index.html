@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del estilo «Neón» de TAMO CREATOR. Ciclo de 6 s que se repite sin corte:
+         el letrero se dibuja como tubo apagado, se enciende con un solo parpadeo, brilla y se apaga;
+         el piso en perspectiva avanza todo el tiempo con un periodo exacto. -->
+    <meta name="tamo:portada" content="3" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --fondo: #06060c;
+        --cian: #22e4ff;
+        --magenta: #ff3df2;
+        --gris: #8d89a6;
+        --mono: 'IBM Plex Mono', monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--fondo); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: var(--mono); }
+      .capa { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+      /* Cielo: negro con un resplandor magenta muy bajo sobre el horizonte. */
+      #cielo {
+        background:
+          linear-gradient(to bottom, rgba(255, 61, 242, 0) 0px, rgba(255, 61, 242, 0) 470px, rgba(255, 61, 242, 0.07) 650px, rgba(255, 61, 242, 0) 651px),
+          var(--fondo);
+      }
+      #destello { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
+      #destello .rayo { position: absolute; left: 0; top: 647px; width: 980px; height: 6px; }
+      #destello .rayo i { position: absolute; inset: 0; display: block; }
+      #destello .rayo .suave { inset: -34px -160px; background: radial-gradient(closest-side, rgba(34, 228, 255, 0.5), rgba(34, 228, 255, 0)); filter: blur(8px); }
+      #destello .rayo .linea { background: linear-gradient(90deg, rgba(34, 228, 255, 0), rgba(34, 228, 255, 0.85) 38%, #f2feff 50%, rgba(34, 228, 255, 0.85) 62%, rgba(34, 228, 255, 0)); border-radius: 3px; }
+      .rotulo { position: absolute; font-family: var(--mono); font-weight: 500; font-size: 28px; line-height: 1; letter-spacing: 0.14em; color: var(--gris); white-space: nowrap; }
+      #rotulo-estilo { left: 96px; top: 84px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080">
+      <div id="cielo" class="clip capa" data-start="0" data-duration="6" data-track-index="0"></div>
+
+      <!-- El sol: un círculo magenta que se dibuja detrás del letrero y se oculta tras el horizonte. -->
+      <svg id="svg-sol" class="clip capa" data-start="0" data-duration="6" data-track-index="1" viewBox="0 0 1920 1080" data-layout-ignore>
+        <defs>
+          <filter id="f-sol" x="-10%" y="-15%" width="120%" height="130%"><feGaussianBlur stdDeviation="11" /></filter>
+          <filter id="f-sol-cerca" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.1" /></filter>
+          <g id="arcos" fill="none" stroke-linecap="round">
+            <path id="sol-izq" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.02" d="M342.9 650 A620 620 0 0 1 960 90" />
+            <path id="sol-der" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.02" d="M1577.1 650 A620 620 0 0 0 960 90" />
+          </g>
+        </defs>
+        <use id="sol-halo" href="#arcos" stroke="#ff3df2" stroke-width="20" opacity="0" filter="url(#f-sol)" />
+        <use id="sol-cuerpo" href="#arcos" stroke="#ff3df2" stroke-width="4.5" filter="url(#f-sol-cerca)" />
+        <use id="sol-nucleo" href="#arcos" stroke="#ffe3fd" stroke-width="1.4" />
+      </svg>
+
+      <!-- El piso en perspectiva (canvas dibujado desde el tiempo). -->
+      <canvas id="piso" class="clip capa" width="1920" height="1080" data-start="0" data-duration="6" data-track-index="2" data-layout-allow-overflow></canvas>
+
+      <!-- Un rayo de luz recorre el horizonte una sola vez. -->
+      <div id="destello" class="clip" data-start="3" data-duration="0.8" data-track-index="3" data-layout-ignore>
+        <div class="rayo" id="rayo"><i class="suave"></i><i class="linea"></i></div>
+      </div>
+
+      <!-- El letrero «EN VIVO»: tubos de un solo trazo, como un letrero de neón real. -->
+      <svg id="svg-letrero" class="clip capa" data-start="0" data-duration="6" data-track-index="4" viewBox="0 0 1920 1080" role="img" aria-label="EN VIVO" data-layout-ignore>
+        <defs>
+          <filter id="f-ancho" x="-15%" y="-60%" width="130%" height="220%"><feGaussianBlur stdDeviation="18" /></filter>
+          <filter id="f-medio" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="5" /></filter>
+          <g id="trazos" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path class="trazo" id="t-e1" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.02" d="M78 0 H0 V150 H78" />
+            <path class="trazo" id="t-e2" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.02" d="M0 75 H62" />
+            <path class="trazo" id="t-n" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.02" d="M134 150 V0 L242 150 V0" />
+            <path class="trazo" id="t-v1" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.02" d="M392 0 L452 150 L512 0" />
+            <path class="trazo" id="t-i" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.02" d="M556 0 V150" />
+            <path class="trazo" id="t-v2" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.02" d="M600 0 L660 150 L720 0" />
+            <path class="trazo" id="t-o" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.02" d="M854 -1 A76 76 0 1 0 854 151 A76 76 0 1 0 854 -1" />
+          </g>
+        </defs>
+        <g transform="translate(495 375)">
+          <use id="tubo" href="#trazos" stroke="#22e4ff" stroke-width="5" opacity="0.3" />
+          <g id="encendido" opacity="0">
+            <use id="halo-ancho" href="#trazos" stroke="#22e4ff" stroke-width="30" opacity="0" filter="url(#f-ancho)" />
+            <use id="halo-medio" href="#trazos" stroke="#22e4ff" stroke-width="14" opacity="0" filter="url(#f-medio)" />
+            <use id="cuerpo" href="#trazos" stroke="#22e4ff" stroke-width="7" />
+            <use id="nucleo" href="#trazos" stroke="#ecfdff" stroke-width="2.4" />
+          </g>
+        </g>
+      </svg>
+
+      <p id="rotulo-estilo" class="clip rotulo" data-start="0" data-duration="6" data-track-index="5"><span>NEÓN</span></p>
+    </div>
+
+    <script>
+      (() => {
+        // ── Piso en perspectiva: se dibuja desde el tiempo; cada línea horizontal tarda PERIODO en ocupar el lugar
+        //    de la siguiente y 6 s es múltiplo exacto, así que el ciclo cierra sin salto. ──
+        const W = 1920, H = 1080, HOR = 650, VPX = 960, BASE = H - HOR;
+        const PERIODO = 1.2;        // 6 / 1.2 = 5 ciclos exactos
+        const SEP_D = 0.5;          // separación en profundidad entre horizontales
+        const SEP_X = 168;          // separación entre verticales al pie del cuadro
+        const DESLIZ = SEP_X;       // deslizamiento lateral lento: una separación completa cada 6 s
+        const lienzo = document.getElementById('piso');
+        const ctx = lienzo.getContext('2d');
+
+        const suelo = ctx.createLinearGradient(0, HOR, 0, H);
+        suelo.addColorStop(0, '#120a1d');
+        suelo.addColorStop(0.35, '#08070f');
+        suelo.addColorStop(1, '#06060c');
+        const verticalGrad = ctx.createLinearGradient(0, HOR, 0, H);
+        verticalGrad.addColorStop(0, 'rgba(255, 61, 242, 0)');
+        verticalGrad.addColorStop(0.18, 'rgba(255, 61, 242, 0.16)');
+        verticalGrad.addColorStop(1, 'rgba(255, 61, 242, 0.38)');
+        const verticalHalo = ctx.createLinearGradient(0, HOR, 0, H);
+        verticalHalo.addColorStop(0, 'rgba(255, 61, 242, 0)');
+        verticalHalo.addColorStop(1, 'rgba(255, 61, 242, 0.07)');
+
+        function dibujarPiso(t) {
+          t = ((t % 6) + 6) % 6;
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.clearRect(0, 0, W, H);
+          ctx.fillStyle = suelo;
+          ctx.fillRect(0, HOR, W, H - HOR);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, HOR, W, H - HOR);
+          ctx.clip();
+
+          // Verticales que convergen al punto de fuga, con un deslizamiento lateral muy lento.
+          const corr = (DESLIZ * t) / 6;
+          for (let pasada = 0; pasada < 2; pasada++) {
+            ctx.strokeStyle = pasada ? verticalGrad : verticalHalo;
+            ctx.lineWidth = pasada ? 2 : 7;
+            ctx.beginPath();
+            for (let k = -40; k <= 40; k++) {
+              const xPie = VPX + k * SEP_X - corr;
+              ctx.moveTo(VPX, HOR);
+              ctx.lineTo(xPie, H);
+            }
+            ctx.stroke();
+          }
+
+          // Horizontales que avanzan hacia la cámara; se desvanecen al acercarse al horizonte.
+          const fase = (t % PERIODO) / PERIODO;
+          for (let n = 0; n < 140; n++) {
+            const d = SEP_D * (n + 1 - fase) + 0.62;
+            const y = HOR + BASE / d;
+            if (y > H + 4) continue;
+            const niebla = Math.min(1, Math.max(0, (y - HOR - 6) / 120));
+            if (niebla <= 0) break;
+            const a = 0.38 * Math.pow(niebla, 1.3);
+            ctx.strokeStyle = `rgba(255, 61, 242, ${(a * 0.2).toFixed(4)})`;
+            ctx.lineWidth = 7;
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+            ctx.strokeStyle = `rgba(255, 61, 242, ${a.toFixed(4)})`;
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+          }
+          ctx.restore();
+
+          // Luz del letrero sobre el piso: sigue al encendido (mismo parpadeo) y al apagado.
+          const luz = luzLetrero(t);
+          if (luz > 0.001) {
+            ctx.save();
+            ctx.translate(VPX, HOR + 38);
+            ctx.scale(1, 0.12);
+            const charco = ctx.createRadialGradient(0, 0, 0, 0, 0, 560);
+            charco.addColorStop(0, `rgba(34, 228, 255, ${(0.2 * luz).toFixed(4)})`);
+            charco.addColorStop(1, 'rgba(34, 228, 255, 0)');
+            ctx.fillStyle = charco;
+            ctx.fillRect(-560, -560, 1120, 1120);
+            ctx.restore();
+          }
+
+          // Línea del horizonte, más brillante.
+          ctx.strokeStyle = 'rgba(255, 61, 242, 0.16)';
+          ctx.lineWidth = 9;
+          ctx.beginPath(); ctx.moveTo(0, HOR); ctx.lineTo(W, HOR); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 61, 242, 0.8)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(0, HOR); ctx.lineTo(W, HOR); ctx.stroke();
+        }
+        // Intensidad del letrero en el tiempo t (la misma curva que el timeline: parpadeo en 1.6, brillo, apagado en 4.6).
+        function luzLetrero(t) {
+          const c = Math.round(t * 30);
+          if (c < 48) return 0;
+          if (c === 48) return 0.6;
+          if (c === 49) return 0.05;
+          if (t < 4.6) return 0.75 + 0.25 * Math.min(1, (t - 50 / 30) / 0.4);
+          return Math.max(0, 1 - (t - 4.6) / 0.34);
+        }
+        dibujarPiso(0);
+        window.addEventListener('hf-seek', (e) => dibujarPiso(e.detail.time));
+
+        // ── Letrero y sol (GSAP) ──
+        const tl = gsap.timeline({ paused: true });
+        const f = (n) => n / 30; // cuadro → segundos
+
+        // 1 · Los tubos se dibujan apagados, letra por letra (0.3 → 1.56 s).
+        const dibujo = [
+          ['#t-e1', 0.3, 0.42], ['#t-e2', 0.5, 0.22], ['#t-n', 0.52, 0.48], ['#t-v1', 0.7, 0.42],
+          ['#t-i', 0.86, 0.26], ['#t-v2', 0.96, 0.42], ['#t-o', 1.06, 0.5],
+        ];
+        // Ojo: el desfase del trazo se anima como atributo; como propiedad CSS se redondea a unidades enteras y el trazo «salta».
+        const desfase = (v) => ({ attr: { 'stroke-dashoffset': v } });
+        for (const [id, t0, dur] of dibujo) tl.fromTo(id, desfase(1.02), { ...desfase(0), duration: dur, ease: 'power2.inOut' }, t0);
+
+        // 2 · El sol se traza desde el horizonte y cierra arriba (0.8 → 2.0 s).
+        tl.fromTo(['#sol-izq', '#sol-der'], desfase(1.02), { ...desfase(0), duration: 1.2, ease: 'power3.out' }, 0.8);
+        tl.fromTo('#sol-halo', { opacity: 0 }, { opacity: 0.55, duration: 0.8, ease: 'power2.out' }, 1.0);
+
+        // 3 · Encendido con un solo parpadeo de 3 cuadros, luego el brillo crece por capas.
+        tl.set('#encendido', { opacity: 0.85 }, f(48));
+        tl.set('#encendido', { opacity: 0.08 }, f(49));
+        tl.set('#encendido', { opacity: 1 }, f(50));
+        tl.fromTo('#halo-medio', { opacity: 0 }, { opacity: 0.58, duration: 0.3, ease: 'power2.out' }, f(50));
+        tl.fromTo('#halo-ancho', { opacity: 0 }, { opacity: 0.32, duration: 0.5, ease: 'power2.out' }, f(50));
+
+        // 4 · Un rayo de luz cruza el horizonte una sola vez (~3.2 s).
+        tl.fromTo('#rayo', { x: -1150 }, { x: 2100, duration: 0.66, ease: 'power2.inOut' }, 3.04);
+
+        // 5 · Se apaga: primero el brillo, luego los tubos se retraen (4.6 → 5.5 s).
+        tl.to(['#halo-ancho', '#halo-medio'], { opacity: 0, duration: 0.28, ease: 'power2.in' }, 4.6);
+        tl.to('#encendido', { opacity: 0, duration: 0.34, ease: 'power2.in' }, 4.62);
+        tl.to('#sol-halo', { opacity: 0, duration: 0.3, ease: 'power2.in' }, 4.62);
+        dibujo.forEach(([id], k) => tl.to(id, { ...desfase(-1.02), duration: 0.36, ease: 'power2.in' }, 4.98 + k * 0.03));
+        tl.to(['#sol-izq', '#sol-der'], { ...desfase(1.02), duration: 0.55, ease: 'power2.in' }, 4.88);
+
+        window.__timelines['main'] = tl;
+      })();
+    </script>
+  </body>
+</html>

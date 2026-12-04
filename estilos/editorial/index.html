@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del estilo «Editorial» de TAMO CREATOR. Ciclo de 6 s que se repite sin corte. -->
+    <meta name="tamo:portada" content="3.9" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --papel: #f3efe6;
+        --tinta: #1d1d1b;
+        --terracota: #c2410c;
+        --gris: #6f6b63;
+        --hilo: rgba(29, 29, 27, 0.25);
+        --serif: 'Playfair Display', serif;
+        --texto: 'Inter', sans-serif;
+        --mono: 'IBM Plex Mono', monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--papel); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; color: var(--tinta); }
+      .capa { position: absolute; inset: 0; }
+      #papel { background: var(--papel); }
+
+      /* Retícula: una regla horizontal y dos líneas de columna que enmarcan la columna de la imagen. */
+      .hilo { position: absolute; display: block; background: var(--hilo); }
+      #regla { left: 96px; top: 146px; width: 1728px; height: 2px; }
+      #col-1 { left: 1199px; top: 146px; width: 2px; height: 850px; }
+      #col-2 { left: 1823px; top: 146px; width: 2px; height: 850px; }
+
+      .rotulo { position: absolute; font: 500 28px/1 var(--mono); letter-spacing: 0.14em; }
+      #rotulo-estilo { left: 96px; top: 84px; color: var(--gris); }
+      #folio { right: 96px; top: 84px; color: var(--tinta); }
+      #folio span, #pie span { display: inline-block; }
+
+      /* Titular en serif, revelado línea por línea con máscara. */
+      #titular { position: absolute; left: 88px; top: 190px; font: 400 150px/1.08 var(--serif); letter-spacing: -0.012em; color: var(--tinta); }
+      .renglon { display: block; overflow: hidden; padding: 0.1em 0.14em 0.32em 0.04em; margin: -0.1em -0.14em -0.32em -0.04em; }
+      .sube { display: block; white-space: nowrap; }
+      #tiempo { position: relative; font-style: italic; color: var(--terracota); }
+      #subrayado { position: absolute; left: 0.04em; right: 0.02em; bottom: -0.02em; height: 4px; background: var(--terracota); }
+
+      /* Bloque de color en la columna derecha: una lámina abstracta (sol de otoño sobre el agua). */
+      #imagen { position: absolute; left: 1224px; top: 230px; width: 576px; }
+      #bloque { position: relative; width: 576px; height: 624px; background: var(--terracota); overflow: hidden; }
+      #cielo { position: absolute; left: 0; top: 0; width: 576px; height: 392px; overflow: hidden; }
+      #sol { position: absolute; left: 180px; top: 284px; width: 216px; height: 216px; border-radius: 50%; background: var(--papel); }
+      #horizonte { position: absolute; left: 0; top: 391px; width: 576px; height: 2px; background: rgba(243, 239, 230, 0.55); }
+      .reflejo { position: absolute; height: 6px; background: var(--papel); }
+      #r1 { left: 180px; width: 216px; top: 420px; }
+      #r2 { left: 207px; width: 162px; top: 452px; }
+      #r3 { left: 234px; width: 108px; top: 484px; }
+      #r4 { left: 261px; width: 54px; top: 516px; }
+      #pie { position: absolute; left: 1224px; top: 882px; color: var(--gris); }
+
+      /* Párrafo en Inter, palabra por palabra: su última línea se apoya en el borde inferior de la lámina. */
+      #parrafo { position: absolute; left: 96px; top: 776px; width: 560px; font: 400 30px/1.5 var(--texto); color: var(--tinta); }
+      #parrafo-texto { display: block; }
+      #parrafo .p { display: inline-block; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080">
+      <div id="papel" class="clip capa" data-start="0" data-duration="6" data-track-index="0"></div>
+
+      <div id="reticula" class="clip capa" data-start="0" data-duration="6" data-track-index="1" data-layout-ignore>
+        <i id="regla" class="hilo"></i>
+        <i id="col-1" class="hilo"></i>
+        <i id="col-2" class="hilo"></i>
+      </div>
+
+      <p id="folio" class="clip rotulo" data-start="0" data-duration="6" data-track-index="2"><span>Nº 04 · OTOÑO 2027</span></p>
+
+      <h1 id="titular" class="clip" data-start="0.5" data-duration="5.2" data-track-index="3" data-layout-allow-overflow>
+        <span class="renglon" id="renglon-1"><span class="sube">La forma</span></span>
+        <span class="renglon" id="renglon-2"><span class="sube">del <em id="tiempo">tiempo<i id="subrayado"></i></em>.</span></span>
+      </h1>
+
+      <div id="imagen" class="clip" data-start="1.5" data-duration="4.2" data-track-index="4">
+        <div id="lamina">
+          <div id="bloque">
+            <div id="cielo" data-layout-allow-overflow><div id="sol"></div></div>
+            <i id="horizonte"></i>
+            <i class="reflejo" id="r1"></i>
+            <i class="reflejo" id="r2"></i>
+            <i class="reflejo" id="r3"></i>
+            <i class="reflejo" id="r4"></i>
+          </div>
+        </div>
+      </div>
+      <p id="pie" class="clip rotulo" data-start="2" data-duration="3.7" data-track-index="4"><span>FIG. 01 — LUZ DE OTOÑO</span></p>
+
+      <p id="parrafo" class="clip" data-start="2.1" data-duration="3.6" data-track-index="5"><span id="parrafo-texto"><span class="p">Mucho</span> <span class="p">aire,</span> <span class="p">retícula</span> <span class="p">clara</span> <span class="p">y</span> <span class="p">un</span> <span class="p">solo</span> <span class="p">color</span> <span class="p">que</span> <span class="p">guía</span> <span class="p">la</span> <span class="p">mirada.</span></span></p>
+
+      <p id="rotulo-estilo" class="clip rotulo" data-start="0" data-duration="6" data-track-index="6"><span>EDITORIAL</span></p>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // 1 · La retícula se dibuja: primero la regla, luego las dos columnas.
+      tl.fromTo('#regla', { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 0.8, ease: 'power2.inOut' }, 0);
+      tl.fromTo('#col-1', { scaleY: 0, transformOrigin: '50% 0%' }, { scaleY: 1, duration: 0.7, ease: 'power2.inOut' }, 0.12);
+      tl.fromTo('#col-2', { scaleY: 0, transformOrigin: '50% 0%' }, { scaleY: 1, duration: 0.7, ease: 'power2.inOut' }, 0.22);
+      tl.fromTo('#folio span', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.6, ease: 'power2.out' }, 0.3);
+
+      // 2 · El titular sube desde su máscara, una línea a la vez.
+      tl.fromTo('#renglon-1 .sube', { yPercent: 140 }, { yPercent: 0, duration: 0.8, ease: 'power4.out' }, 0.6);
+      tl.fromTo('#renglon-2 .sube', { yPercent: 140 }, { yPercent: 0, duration: 0.8, ease: 'power4.out' }, 0.85);
+
+      // 3 · El bloque de color se abre con clip-path y el sol sube dentro de la lámina.
+      tl.fromTo('#bloque', { clipPath: 'inset(100% 0% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.9, ease: 'power4.out' }, 1.6);
+      tl.fromTo('#sol', { y: 120 }, { y: 0, duration: 1.0, ease: 'power3.out' }, 1.7);
+      tl.fromTo('#horizonte', { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: 'power3.out' }, 1.85);
+      tl.fromTo('.reflejo', { scaleX: 0 }, { scaleX: 1, duration: 0.55, ease: 'power3.out', stagger: 0.07 }, 2.0);
+      tl.fromTo('#pie span', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.5, ease: 'power2.out' }, 2.25);
+
+      // 4 · El párrafo aparece palabra por palabra (opacidad y 6 px de desenfoque).
+      tl.fromTo('#parrafo .p', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.45, ease: 'power2.out', stagger: 0.07 }, 2.15);
+
+      // 5 · Pausa para leer: un subrayado fino se dibuja bajo «tiempo».
+      tl.fromTo('#subrayado', { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 0.55, ease: 'power2.inOut' }, 3.3);
+
+      // 6 · Vuelta de página: todo sube 60 px y se desvanece; la retícula se recoge.
+      const sale = { y: -60, opacity: 0, duration: 0.45, ease: 'power3.in' };
+      tl.to('#folio span', { ...sale }, 4.8);
+      tl.to('#renglon-1', { ...sale }, 4.8);
+      tl.to('#renglon-2', { ...sale }, 4.86);
+      // La lámina no se desvanece (el terracota se volvería rosa): sube y se cierra con el mismo clip-path con que entró.
+      tl.to('#lamina', { y: -60, duration: 0.45, ease: 'power3.in' }, 4.92);
+      tl.to('#bloque', { clipPath: 'inset(0% 0% 100% 0%)', duration: 0.45, ease: 'power3.in' }, 4.92);
+      tl.to('#parrafo-texto', { ...sale }, 4.98);
+      tl.to('#pie span', { ...sale }, 5.02);
+      tl.set('#regla', { transformOrigin: '100% 50%' }, 5.15);
+      tl.to('#regla', { scaleX: 0, duration: 0.45, ease: 'power3.in' }, 5.15);
+      tl.set('#col-1, #col-2', { transformOrigin: '50% 100%' }, 5.08);
+      tl.to('#col-1', { scaleY: 0, duration: 0.42, ease: 'power3.in' }, 5.08);
+      tl.to('#col-2', { scaleY: 0, duration: 0.42, ease: 'power3.in' }, 5.16);
+
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

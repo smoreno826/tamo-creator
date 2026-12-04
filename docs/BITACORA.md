@@ -4,6 +4,99 @@ Registro del proceso de TAMO CREATOR. Lo más reciente va arriba. Cada entrada d
 
 ---
 
+## 2026-12-03 · Ejemplos reales de cada tipo, tu propia referencia y storyboard con IA (Santiago, con Claude Code)
+
+Santiago pidió cinco cosas: que las tarjetas de «Tipo de video» tengan ejemplos reales como los estilos (usando su cuenta de Higgsfield para unos 15 s con MAGI-2 y el making-of de ABDUKTION); una opción en «Estilo visual» para subir su propia referencia y que Claude la interprete; que en el Preview la IA pueda escribir el storyboard o las indicaciones por segundo, y de ahí corregir; y arreglar la línea que se salía de la ventana mientras Claude trabaja.
+
+**Qué se hizo**
+- **Un ejemplo real por tipo** (`tipos/`, `npm run tipos`): full motion (montaje de muestras de estilo), motion + IA (fondo de seda generado con IA y título con código), tu video + motion (un tramo del making-of de ABDUKTION), tu video editado con IA (un plano real de ABDUKTION y su continuación generada a partir del último cuadro), full IA (una toma de dunas con su prompt en pantalla) y 3D (la T de TAMO en metal, con three.js y Hyperframes). Cada uno dice en pantalla qué es grabado, qué es IA y qué es código. Las miniaturas dibujadas (`src/previews/previews.js`) se quitaron.
+- **Tu propia referencia:** una tarjeta más en «Estilo visual». Se suben hasta 3 imágenes o videos; el navegador los reduce (de un video, seis cuadros en una hoja, su duración y un cálculo de cada cuánto cambia de plano) y solo eso se guarda en `referencias/` del proyecto. El brief le pide a Claude que los estudie y escriba `REFERENCIA.md` (paleta, tipografía, composición, textura, ritmo y qué evitar) antes de diseñar.
+- **Storyboard con IA** en el Preview: «Todo el storyboard» o «Solo el segundo a segundo». Muestra el modelo, el esfuerzo, el uso estimado con rango y el tiempo, y pide confirmar. Usa la misma ventana de producción (pasos, Detener) y escribe `STORYBOARD.json`; la app lo revisa (`src/lib/storyboard.js`) y lo pone en las escenas, con «Deshacer». Con Codex, por comando.
+- **La ventana de producción ya no se desborda:** la línea «Ahora» dice en palabras qué hace Claude («Renderizando el video», «Leyendo BRIEF.md») y el comando completo se queda en la bitácora; la caja ya no crece con una línea larga.
+
+**Créditos de Higgsfield**
+- Se generaron tres tomas de 5 s con MAGI-2 a 1080p desde la cuenta de Santiago: dunas, seda y la continuación de ABDUKTION. 12.5 créditos cada una, **37.5 en total**, dentro de los 15 s que autorizó. No se generó nada más.
+
+**Decisiones**
+- **El material de ABDUKTION queda público** al subir el repositorio, incluidas las personas que salen en el making-of. Se usa con permiso de Santiago; si alguna toma no debe ser pública, se cambia en `tipos/` antes de subir.
+- **La referencia propia no sube el archivo original.** Se prepara en el navegador y el servidor solo acepta JPEG con nombres que hace la app (`propia-xxxxxx.jpg`); al quitar una referencia, se borra del proyecto. Se avisa que el resultado se acerca pero no la iguala y que hay que tener derecho a usarla como inspiración.
+- **El storyboard con IA siempre corre protegido** y con esfuerzo entre medio y alto, aunque el proyecto tenga acceso completo o esfuerzo máximo: escribir un storyboard no necesita más.
+- **La etiqueta de la muestra 3D** se hizo de 44 px, como las demás («3D · Hecho con código»): la de 28 px no se leía en la tarjeta.
+
+**Pruebas**
+- Ocho pruebas nuevas (`pruebas/storyboard.test.mjs`): la revisión de lo que escribe la IA, el encargo, el brief con referencia propia, las palabras junto a la barra, el storyboard con IA de principio a fin, uno roto, cuándo no debe empezar y las referencias guardadas, servidas y borradas. Son 45 y pasan.
+- El Claude falso ahora también escribe un storyboard. En el laboratorio se recorrió: los videos de los tipos, subir una imagen y un video como referencia, crear el proyecto, escribir el storyboard con IA, aplicarlo y deshacerlo, y una línea muy larga en la ventana de producción.
+
+**Pendiente**
+- Nada de esto se ha probado con el Claude real: ni el storyboard con IA ni la lectura de una referencia propia.
+- La app que estaba abierta sigue con el servidor anterior: las rutas nuevas (storyboard con IA y referencias) funcionan al volver a abrirla.
+- `three` sigue en `package.json` aunque la interfaz ya no lo usa (la muestra 3D lo carga en su composición). Se puede quitar.
+- El ejemplo 3D carga three.js desde un CDN con la versión fija, como las muestras de estilo cargan GSAP: `npm run tipos` necesita internet.
+
+---
+
+## 2026-12-03 · Estilos con video, ventana de producción, correcciones sin terminal y bienvenida (Santiago, con Claude Code)
+
+Santiago probó la app y pidió seis cosas: una base de estilos con buenas referencias (las miniaturas dibujadas «estaban horribles») tomando ideas de bibliotecas como prompt-motion.com; que los estilos se vean en video; que al producir la app se enfoque en una sola ventana con barra de avance, tiempo restante y pasos; transiciones entre pantallas; que las correcciones no obliguen a abrir la terminal; y consejos y advertencias antes de empezar, incluido lo que implica darle acceso completo al agente.
+
+**Qué se hizo**
+- **Base de 12 estilos** (`src/data/estilos.js`): tipografía cinética, editorial, producto e interfaz, datos y gráficas, diagrama técnico, geométrico, gradiente líquido, partículas, neón, retro VHS, cromo Y2K y collage de papel. Cada uno tiene dirección de arte (paleta, tipografía, cámara, ritmo, qué evitar y técnica), un prompt de imagen y uno de video para Higgsfield.
+- **Muestras en video.** Cada estilo tiene una animación propia de 6 s en ciclo, hecha con Hyperframes (`estilos/<id>/index.html`). `npm run estilos` las renderiza en la computadora y deja en `public/estilos/` el video, la portada y una hoja de seis cuadros. Se reproducen solas en las tarjetas del paso «Estilo visual», en Inicio y de fondo en el storyboard; hay un botón para pausarlas y la app recuerda la elección.
+- **El agente recibe el estilo completo:** el brief incluye la dirección de arte y la hoja de cuadros de la muestra elegida, como guía y no como plantilla.
+- **Ventana de producción** (`src/views/foco.js`): al lanzar, la app muestra solo esa producción, con porcentaje, tiempo transcurrido, cuánto falta (estimado con rango) y la lista de pasos de Claude. El menú y el resto de la app quedan bloqueados hasta que termine o se detenga. Desde ahí se le responde a Claude y se detiene.
+- **Los pasos son los de Claude:** el servidor lee su lista de tareas en los dos formatos que usa Claude Code (`TodoWrite` y `TaskCreate`/`TaskUpdate`). Si Claude no hace lista, la app muestra sus propias fases (leer, construir, revisar, exportar).
+- **Correcciones desde la app:** en Revisión, «Revisar y mandar» enseña el costo estimado y los permisos, pide confirmar y lanza a Claude con `CORRECCIONES-vNN.md`. Al terminar, la versión nueva se selecciona sola. Con Codex sigue siendo un comando en la terminal.
+- **Antes de empezar** (`src/views/bienvenida.js`): la primera vez se abren seis consejos y advertencias (tus cuentas, el esfuerzo, las rondas de corrección, el preview, el audio y cómo detener) y la elección del nivel de acceso. Queda disponible desde Inicio.
+- **Nivel de acceso:** «Protegido» (lo de siempre: la carpeta del proyecto, Hyperframes y FFmpeg) o «Acceso completo» (Claude deja de pedir permiso). Se elige en la bienvenida y en el paso «Cuenta, modelo y costo», con lo que tiene a favor y en contra.
+- **Transiciones** entre pantallas y entre pasos del asistente (View Transitions), cortas y con dirección: avanzar entra por la derecha y regresar por la izquierda.
+
+**Decisiones**
+- **No se copió nada de prompt-motion.com.** Sus prompts y videos son de sus autores. Se tomó la idea de organizar por categorías y de escribir cada prompt como dirección, estructura y construcción; los textos, los prompts y los videos son propios. El README enlaza la página como inspiración.
+- **Las muestras se reproducen aunque el sistema pida reducir el movimiento.** En la computadora de Santiago, Windows tiene apagados los efectos de animación, y por eso al principio no se movía nada. La muestra es el contenido que se vino a comparar, no un adorno; a cambio siempre hay un botón de pausa. Las transiciones de la interfaz sí respetan ese ajuste: quedan como un fundido corto.
+- **El tiempo restante es un estimado, y se dice.** Sale de la duración, el modelo y el esfuerzo, y se afina con el avance real. Siempre se muestra como rango.
+- **El acceso completo se confirma aparte en cada producción** y el servidor lo rechaza si la confirmación no coincide con lo que se mostró. No afloja los bloqueos: siguen prohibidos Higgsfield, publicar y escribir en las carpetas de material y sonidos. Se avisa que en ese modo no se pueden garantizar al 100 %, porque el bloqueo de comandos es por texto. Al responderle a Claude se vuelve al modo protegido.
+
+**Pruebas**
+- Tres pruebas nuevas: la lista de pasos en sus dos formatos, el acceso completo y las correcciones desde la app. Son 37 en total y pasan.
+- El Claude falso del laboratorio ahora hace una producción de demostración de medio minuto: cumple una lista de pasos y deja una muestra de estilo como video. Con eso se revisó todo el recorrido en escritorio y en móvil: bienvenida, estilos, preview, lanzar, ventana de producción, detener, revisar, mandar correcciones y la versión nueva.
+- Las transiciones se revisaron con un navegador sin el ajuste de reducir movimiento.
+- Todo se trabajó en una copia aparte mientras Santiago probaba la app, y se pasó a la carpeta principal cuando terminó.
+
+**Pendiente**
+- Nada de esto se ha probado con una producción real del modelo.
+- ~~Las miniaturas del paso «Tipo de video» siguen siendo dibujos en vivo~~ (resuelto en la entrada de arriba).
+- El acceso completo con Codex usa las opciones de su versión 0.172.0, que no se han ejecutado.
+- El verde se usa también para «listo» y «sesión iniciada», aunque la identidad lo reserva para «corrección». Falta decidir si se cambia.
+- En desarrollo, Vite no recarga la página al cambiar un archivo de `src/` (hay importaciones circulares entre `main.js` y las pantallas): hay que recargar a mano.
+
+---
+
+## 2026-12-02 · Iniciar y cerrar sesión desde la app (Santiago, con Claude Code)
+
+Santiago pidió que iniciar sesión fuera más intuitivo y fácil de entender, y poder cerrar la sesión de cada herramienta. Antes, la app solo decía «corre `claude auth login` en una terminal».
+
+**Qué se hizo**
+- La sección **Conexiones** ahora se llama **Cuentas**. Arriba dice qué hace falta para producir (un agente con sesión, Higgsfield solo para IA, Hyperframes y FFmpeg) y marca lo que ya está listo.
+- Cada herramienta tiene un botón **Iniciar sesión** con tres pasos: presionarlo, entrar con tu cuenta en la página oficial que se abre en el navegador y volver a la app. La app lo detecta sola y avisa cuando ya hay sesión. Mientras espera, muestra el tiempo, un botón para cancelar y, si el navegador no se abrió, el enlace oficial (Codex y Higgsfield) o el comando para la terminal.
+- Si inicias sesión desde la terminal, el botón **Ya inicié sesión** lo comprueba.
+- **Cerrar sesión** siempre pide confirmar y explica qué deja de funcionar. Para Claude aclara que la app de Claude de escritorio tiene su propia sesión y no se cierra.
+- Si al producir falta una sesión, la misma caja aparece en el panel de producción, y la revisión se repite sola al terminar.
+- Lo hace el programa oficial de cada servicio (`claude auth login`, `codex login`, `higgsfield auth login` y sus `logout`). TAMO CREATOR nunca ve contraseñas ni llaves.
+
+**Cuidados**
+- Solo se dice «Sesión iniciada» o «cerraste la sesión» después de comprobarlo con una consulta gratuita.
+- No se puede cerrar ni cambiar la sesión de Claude mientras produce, ni la de Higgsfield mientras genera.
+- Solo se muestran enlaces de la página oficial (openai.com, higgsfield.ai). El que imprime Claude Code no se muestra porque es para pegar un código en la terminal.
+- Cancelar detiene de verdad el programa que esperaba, y si nadie termina en 10 minutos se cancela solo.
+- Higgsfield sin internet ya no se confunde con «sin sesión»: la app dice que no pudo comprobarlo.
+- Codex ahora también dice si tiene sesión, así que su indicador del menú ya puede ponerse en verde.
+
+**Pruebas**
+- Hay un Codex falso y los programas falsos saben iniciar y cerrar sesión sin abrir el navegador. Siete pruebas nuevas: 34 en total, y pasaron 3 veces seguidas.
+- `npm run laboratorio` abre la app con esos programas falsos para revisar la interfaz. Así se revisó en escritorio y en móvil. El inicio de sesión real no se probó para no tocar las cuentas de Santiago.
+
+---
+
 ## 2026-11-30 · Revisión antes del primer video real (Santiago, con Claude Code)
 
 Santiago autorizó un video real de 6 segundos. Antes de gastar, se revisaron la sesión de Claude Code y los límites del plan. Aparecieron dos problemas, así que **el video todavía no se produce**:

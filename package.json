@@ -1,6 +1,6 @@
 {
   "name": "tamo-creator",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "TAMO CREATOR: asistente local para dirigir motion graphics, video con IA generativa y animación 3D usando tu propia cuenta de Claude Code, Codex y Higgsfield.",
   "type": "module",
@@ -14,7 +14,10 @@
     "skills": "node scripts/sync-skills.mjs",
     "instalar-skills": "node scripts/instalar-skills.mjs",
     "revisar": "node scripts/revisar-colaboracion.mjs",
-    "probar": "node --test pruebas/*.test.mjs"
+    "estilos": "node scripts/estilos.mjs",
+    "tipos": "node scripts/estilos.mjs --tipos",
+    "probar": "node --test pruebas/*.test.mjs",
+    "laboratorio": "node pruebas/laboratorio.mjs"
   },
   "dependencies": {
     "hyperframes": "0.9.9",

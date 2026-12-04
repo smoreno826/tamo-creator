@@ -127,7 +127,8 @@ const guardarEstado = (dir, estado) => guardarJson(estadoDe(dir), estado); // si
 export async function cuenta() {
   const r = await correr('higgsfield', ['account', 'status', '--json'], { ms: 20000 });
   if (!r.existe) return { instalado: false, sesion: false };
-  if (!r.ok) return { instalado: true, sesion: false };
+  // Sin sesión, Higgsfield lo dice. Cualquier otra falla (sin internet, por ejemplo) no permite saberlo.
+  if (!r.ok) return { instalado: true, sesion: /not authenticated|not logged in|auth login/i.test(`${r.salida}\n${r.error}`) ? false : null };
   // Solo se usan el plan y los créditos: nunca el correo.
   try { const d = JSON.parse(r.salida); return { instalado: true, sesion: true, creditos: Number.isFinite(d.credits) ? d.credits : null, plan: typeof d.subscription_plan_type === 'string' ? d.subscription_plan_type : null }; }
   catch { return { instalado: true, sesion: true, creditos: null, plan: null }; }
@@ -140,8 +141,9 @@ export async function cotizar({ dir, id, carpetas }) {
   if (!p) throw new ErrorUsuario(404, 'No hay ninguna propuesta de generaciones.');
   if (p.error) throw new ErrorUsuario(422, p.error);
   const c = await cuenta();
-  if (!c.instalado) throw new ErrorUsuario(412, 'No encontré la herramienta de Higgsfield. Revisa la sección Conexiones.');
-  if (!c.sesion) throw new ErrorUsuario(412, 'No pude entrar a tu cuenta de Higgsfield. Inicia sesión con: higgsfield auth login');
+  if (!c.instalado) throw new ErrorUsuario(412, 'No encontré la herramienta de Higgsfield. Revisa la sección Cuentas.');
+  if (c.sesion === false) throw new ErrorUsuario(412, 'Higgsfield no tiene una sesión iniciada. Inicia sesión en la sección Cuentas.');
+  if (!c.sesion) throw new ErrorUsuario(412, 'No pude comprobar tu cuenta de Higgsfield. Revisa tu conexión a internet y vuelve a intentarlo.');
   const items = p.items.map((i) => ({ ...i, creditos: null }));
   await enTandas(items.filter((i) => !i.error), 3, async (i) => {
     const r = await correr('higgsfield', ['generate', 'cost', ...i.args, '--json'], { ms: 10 * 60000, cwd: dir });
@@ -330,7 +332,7 @@ async function armarCatalogo(destino) {
   const modelos = [];
   for (const tipo of ['image', 'video']) {
     const r = await correr('higgsfield', ['model', 'list', `--${tipo}`, '--json'], { ms: 30000 });
-    if (!r.ok) throw new ErrorUsuario(412, r.existe ? 'No pude entrar a tu cuenta de Higgsfield. Inicia sesión con: higgsfield auth login' : 'No encontré la herramienta de Higgsfield. Revisa la sección Conexiones.');
+    if (!r.ok) throw new ErrorUsuario(412, r.existe ? 'No pude entrar a tu cuenta de Higgsfield. Inicia sesión en la sección Cuentas.' : 'No encontré la herramienta de Higgsfield. Revisa la sección Cuentas.');
     for (const m of JSON.parse(r.salida)) if (/^[a-z0-9][a-z0-9_]{1,60}$/.test(m?.job_type || '')) modelos.push({ id: m.job_type, nombre: String(m.display_name || '').replace(/[|\r\n]/g, ' ').slice(0, 80), tipo: tipo === 'image' ? 'imagen' : 'video' });
   }
   const temporal = `${destino}.nuevo`;

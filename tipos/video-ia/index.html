@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del tipo «Tu video editado con IA» de TAMO CREATOR.
+         Primero corre un plano real del corto ABDUKTION (material de TAMO STUDIO); desde su último cuadro,
+         la IA (MAGI-2, en Higgsfield) lo continúa cinco segundos más. La barra de abajo marca dónde termina lo original. -->
+    <meta name="tamo:portada" content="4.6" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root { --negro: #0c0d0b; --carbon: #1b1d1a; --ambar: #ffb700; --crema: #fff8ef; --mono: 'IBM Plex Mono', monospace; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--negro); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; font-family: var(--mono); color: var(--crema); background: var(--negro); }
+      #cine { position: absolute; left: 0; top: 84px; width: 1920px; height: 823px; overflow: hidden; background: #000; }
+      #cine video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+      .capa { position: absolute; inset: 0; }
+      .etq { position: absolute; left: 96px; top: 132px; }
+      .etq span { display: block; padding: 17px 24px 15px; font: 600 44px/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
+      #etq-original span { background: var(--crema); color: var(--carbon); }
+      #etq-ia span { background: var(--ambar); color: var(--carbon); }
+      #barrido { position: absolute; left: 0; top: 84px; width: 1920px; height: 823px; overflow: hidden; }
+      #barrido i { position: absolute; top: 0; bottom: 0; left: 0; width: 14px; background: var(--ambar); }
+      #pista { position: absolute; left: 96px; top: 962px; width: 1728px; height: 20px; }
+      #pista .tramo { position: absolute; top: 0; height: 100%; }
+      #pista .tramo--original { left: 0; width: 25.4%; background: rgba(255, 248, 239, 0.9); }
+      #pista .tramo--ia { left: 25.9%; right: 0; background: var(--ambar); }
+      #pista .cabezal { position: absolute; top: -16px; left: 0; width: 8px; height: 52px; background: #fff; }
+      #velo i { position: absolute; inset: 0; background: var(--negro); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6.95" data-width="1920" data-height="1080">
+      <div id="cine">
+        <video id="original" class="clip" data-start="0" data-duration="1.766" data-track-index="0" muted playsinline src="assets/original.mp4"></video>
+        <video id="extendida" class="clip" data-start="1.766" data-duration="5.184" data-track-index="0" muted playsinline src="assets/extendida.mp4"></video>
+      </div>
+
+      <p id="etq-original" class="clip etq" data-start="0" data-duration="1.766" data-track-index="1"><span>Original · tu video</span></p>
+      <p id="etq-ia" class="clip etq" data-start="1.766" data-duration="5.184" data-track-index="1"><span>Extendido con IA</span></p>
+      <div id="barrido" class="clip" data-start="1.6" data-duration="0.9" data-track-index="2"><i></i></div>
+
+      <div id="pista" class="clip" data-start="0" data-duration="6.95" data-track-index="3">
+        <i class="tramo tramo--original"></i><i class="tramo tramo--ia"></i><i class="cabezal" id="cabezal"></i>
+      </div>
+
+      <div id="velo" class="clip capa" data-start="0" data-duration="6.95" data-track-index="4"><i></i></div>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const CORTE = 1.766, FIN = 6.95;
+      // Entra y sale por negro: la tarjeta lo repite sin que se note el salto.
+      tl.fromTo('#velo i', { opacity: 1 }, { opacity: 0, duration: 0.2, ease: 'power2.out' }, 0);
+      tl.fromTo('#etq-original span', { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.3, ease: 'power3.out' }, 0.12);
+      // Donde termina lo original, una línea ámbar cruza el cuadro y cambia el rótulo.
+      tl.fromTo('#barrido i', { x: -20 }, { x: 1930, duration: 0.5, ease: 'power2.inOut' }, CORTE - 0.12);
+      tl.fromTo('#etq-ia span', { clipPath: 'inset(0% 100% 0% 0%)' }, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.35, ease: 'power3.out' }, CORTE + 0.02);
+      // El cabezal recorre la pista a velocidad constante: una cuarta parte es tu video; el resto lo puso la IA.
+      tl.fromTo('#cabezal', { x: 0 }, { x: 1720, duration: FIN, ease: 'none' }, 0);
+      tl.to('#etq-ia span', { opacity: 0, duration: 0.2, ease: 'power2.in' }, FIN - 0.5);
+      tl.to('#velo i', { opacity: 1, duration: 0.3, ease: 'power2.in' }, FIN - 0.32);
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>

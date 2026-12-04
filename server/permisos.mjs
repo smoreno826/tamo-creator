@@ -7,6 +7,12 @@
 //  · tus carpetas de sonidos y grabaciones se abren en SOLO LECTURA (no puede borrar, mover ni editar con sus herramientas);
 //  · no alcanza tu sesión de Higgsfield, así que no puede gastar créditos;
 //  · límite conocido: FFmpeg (y Node en modo libre) corre con los permisos de tu usuario.
+//
+// Dos niveles de acceso (lo elige el usuario en cada proyecto):
+//  · protegido: --permission-mode acceptEdits. Solo lo de la lista; lo demás se bloquea.
+//  · completo:  --permission-mode bypassPermissions. No pide permiso para nada, pero las reglas `deny` de aquí
+//    se siguen aplicando (documentado por Claude Code). Son reglas sobre sus herramientas, no una barrera:
+//    un comando hecho a propósito podría saltárselas, y la app lo dice antes de producir.
 
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -28,6 +34,8 @@ const HYPERFRAMES_NO = ['publish', 'cloud', 'lambda', 'cloudrun', 'billing', 'au
 const enAmbas = (comando) => [`Bash(${comando} *)`, `PowerShell(${comando} *)`];
 export const necesita = (p, que) => Boolean(TIPOS.find((t) => t.id === p?.tipo)?.necesita.includes(que));
 export const esLibre = (p) => p?.plataforma === 'claude' && p?.motor === 'libre';
+/** Nivel de acceso del proyecto. Cualquier valor raro cuenta como protegido. */
+export const accesoDe = (p) => (p?.acceso === 'completo' ? 'completo' : 'protegido');
 
 /** Ruta absoluta → patrón de permisos de Claude Code, con los caracteres especiales escapados. */
 export function aPatron(ruta) {
@@ -91,15 +99,28 @@ export function construirPermisos(dir, p, raizApp) {
     ...['higgsfield', 'higgs'].flatMap(enAmbas), 'Bash(*higgsfield*)', 'PowerShell(*higgsfield*)',
     ...['', '--yes ', '-y '].flatMap((si) => ['hyperframes', 'hyperframes@*'].flatMap((h) => HYPERFRAMES_NO.flatMap((c) => enAmbas(`npx ${si}${h} ${c}`)))),
     `Edit(${aPatron(dir)}/proyecto.json)`, `Edit(${aPatron(dir)}/.tamo/**)`,
+    // Tus carpetas, en solo lectura también con acceso completo (y sin que la terminal pueda pedirte permiso para editarlas).
+    ...lectura.flatMap((c) => [...new Set([c.ruta, c.real])].map((r) => `Edit(${aPatron(r)}/**)`)),
   ];
 
-  const puede = ['Crear y editar archivos en la carpeta de este proyecto.'];
-  if (lectura.length) puede.push(`Leer, sin modificar con sus herramientas: ${lectura.map((c) => `${c.ruta} (${c.nombre})`).join(' y ')}.`);
-  puede.push(libre ? 'Escribir y ejecutar su propio código con Node, instalar paquetes de npm y usar FFmpeg y Hyperframes.' : 'Usar Hyperframes y FFmpeg para crear y exportar el video.');
-  const noPuede = ['Gastar créditos: trabaja sin tu sesión de Higgsfield.', 'Publicar o subir el video con Hyperframes, ni usar su nube.'];
-  const ojo = libre
-    ? 'En este modo, Claude ejecuta código que él mismo escribe con los permisos de tu usuario: podría tocar otros archivos de tu computadora o saltarse los límites de arriba. Si prefieres límites más estrictos, elige Hyperframes.'
-    : 'FFmpeg corre con los permisos de tu usuario, así que técnicamente podría guardar archivos en otra carpeta. El encargo le pide no hacerlo.';
+  const completo = accesoDe(p) === 'completo';
+  const carpetasTxt = lectura.map((c) => `${c.ruta} (${c.nombre})`).join(' y ');
+  const puede = completo
+    ? ['Crear, editar y borrar archivos en cualquier carpeta a la que llegue tu usuario, sin pedirte permiso.', 'Usar cualquier programa, instalar lo que le falte y buscar en internet.']
+    : ['Crear y editar archivos en la carpeta de este proyecto.'];
+  if (lectura.length) puede.push(`Leer ${carpetasTxt}. Sus herramientas de edición no pueden cambiarlas.`);
+  if (!completo) puede.push(libre ? 'Escribir y ejecutar su propio código con Node, instalar paquetes de npm y usar FFmpeg y Hyperframes.' : 'Usar Hyperframes y FFmpeg para crear y exportar el video.');
+  const noPuede = [
+    completo ? 'Gastar créditos: trabaja sin tu sesión de Higgsfield y sus comandos están bloqueados.' : 'Gastar créditos: trabaja sin tu sesión de Higgsfield.',
+    'Publicar o subir el video con Hyperframes, ni usar su nube.',
+    'Usar tus conectores de Claude.',
+    ...(completo ? ['Cambiar la configuración de este proyecto.'] : [`${libre ? 'Usar otros programas' : 'Usar otros programas, instalar cosas'} o buscar en internet. Si lo intenta, se bloquea y te lo dice al final.`]),
+  ];
+  const ojo = completo
+    ? 'Con acceso completo, Claude no te pide permiso para nada. Los bloqueos de arriba aplican a sus herramientas, pero un comando hecho a propósito podría saltárselos: no se puede garantizar al 100 %. Podría modificar o borrar archivos fuera del proyecto (también en tus carpetas) o instalar programas. Úsalo solo si tienes respaldo de tus archivos.'
+    : libre
+      ? 'En este modo, Claude ejecuta código que él mismo escribe con los permisos de tu usuario: podría tocar otros archivos de tu computadora o saltarse los límites de arriba. Si prefieres límites más estrictos, elige Hyperframes.'
+      : 'FFmpeg corre con los permisos de tu usuario, así que técnicamente podría guardar archivos en otra carpeta. El encargo le pide no hacerlo.';
 
   return {
     archivo: {
@@ -108,6 +129,7 @@ export function construirPermisos(dir, p, raizApp) {
       env: {
         HIGGSFIELD_CREDENTIALS_PATH: path.join(dir, '.tamo', 'sin-sesion-de-higgsfield'), // no existe: queda sin sesión
         HYPERFRAMES_NO_TELEMETRY: '1', HYPERFRAMES_NO_UPDATE_CHECK: '1', HYPERFRAMES_SKIP_SKILLS: '1',
+        CLAUDE_CODE_ENABLE_TODO_TOOLS: '1', // su lista de pasos: en la app es la barra de avance; en la terminal también se ve
       },
       permissions: { allow, deny },
     },

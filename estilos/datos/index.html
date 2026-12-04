@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <!-- Muestra del estilo «Datos y gráficas» de TAMO CREATOR. Ciclo de 6 s que se repite sin corte. -->
+    <meta name="tamo:portada" content="3.9" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --fondo: #0b1020;
+        --texto: #e6ebff;
+        --cielo: #38bdf8;
+        --ambar: #f59e0b;
+        --tenue: #8b93b5;
+        --cifra: 'Inter', sans-serif;
+        --mono: 'IBM Plex Mono', monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--fondo); }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; color: var(--texto); font-family: var(--cifra); }
+      .capa { position: absolute; inset: 0; }
+      #fondo { background: var(--fondo); }
+
+      /* Retícula tenue: siempre visible (es la base del ciclo). */
+      .guia { position: absolute; left: 860px; width: 960px; height: 2px; background: rgba(230, 235, 255, 0.09); }
+
+      /* Ejes y etiquetas de los ejes. */
+      #eje-x { position: absolute; left: 860px; top: 859px; width: 960px; height: 2px; background: rgba(230, 235, 255, 0.5); }
+      #eje-y { position: absolute; left: 859px; top: 260px; width: 2px; height: 600px; background: rgba(230, 235, 255, 0.32); }
+      .marca { position: absolute; right: 1084px; font: 500 28px/1 var(--mono); color: var(--tenue); text-align: right; }
+      .eje-txt { position: absolute; font: 500 28px/1 var(--mono); letter-spacing: 0.14em; color: var(--tenue); }
+      #titulo-eje { left: 860px; top: 192px; }
+
+      /* Cifra protagonista. */
+      #cifra-bloque { position: absolute; left: 96px; top: 372px; }
+      #cifra { font: 700 260px/1 var(--cifra); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      #numero { display: inline-block; margin-left: -0.035em; }
+      #pct { font-size: 0.42em; color: var(--cielo); margin-left: 0.05em; letter-spacing: 0; }
+      #cifra-etiqueta { font: 700 52px/1.1 var(--cifra); letter-spacing: -0.01em; margin-top: 18px; }
+      #fuente { font: 500 28px/1 var(--mono); letter-spacing: 0.14em; color: var(--tenue); margin-top: 30px; }
+
+      /* Barras (en px del cuadro: el eje X está en y = 860). */
+      .barra { position: absolute; width: 84px; border-radius: 6px 6px 0 0; background: var(--cielo); }
+      .barra.atras { background: rgba(56, 189, 248, 0.5); }
+      .mes { position: absolute; top: 886px; width: 120px; font: 500 28px/1 var(--mono); letter-spacing: 0.08em; text-align: center; color: var(--tenue); }
+      #m5 { color: var(--texto); }
+
+      /* Línea ámbar, sus vértices y el punto que viaja en la punta. */
+      #trazo { position: absolute; left: 0; top: 0; overflow: visible; }
+      .vertice { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--ambar); box-shadow: 0 0 0 4px var(--fondo); }
+      #punta { position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; background: var(--ambar);
+        box-shadow: 0 0 0 6px var(--fondo), 0 0 30px 6px rgba(245, 158, 11, 0.45);
+        offset-path: path('M940 620 L1100 584 L1260 598 L1420 548 L1580 520 L1740 412'); offset-rotate: 0deg; offset-anchor: 50% 50%; offset-distance: 0%; }
+      #globo { position: absolute; right: 206px; bottom: 696px; }
+      #globo span { display: block; padding: 14px 26px; border-radius: 999px; background: var(--ambar); color: var(--fondo); font: 700 40px/1 var(--cifra); letter-spacing: -0.01em; white-space: nowrap; }
+
+      .rotulo { position: absolute; font: 500 28px/1 var(--mono); letter-spacing: 0.14em; color: var(--tenue); }
+      #rotulo-estilo { left: 96px; top: 84px; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1920" data-height="1080">
+      <div id="fondo" class="clip capa" data-start="0" data-duration="6" data-track-index="0"></div>
+
+      <div id="reticula" class="clip capa" data-start="0" data-duration="6" data-track-index="1" data-layout-ignore>
+        <i class="guia" style="top: 259px"></i>
+        <i class="guia" style="top: 459px"></i>
+        <i class="guia" style="top: 659px"></i>
+      </div>
+
+      <div id="ejes" class="clip capa" data-start="0" data-duration="5.8" data-track-index="2">
+        <i id="eje-y"></i>
+        <i id="eje-x"></i>
+        <p class="marca" id="k30" style="top: 246px">30</p>
+        <p class="marca" id="k20" style="top: 446px">20</p>
+        <p class="marca" id="k10" style="top: 646px">10</p>
+        <p class="marca" id="k0" style="top: 846px">0</p>
+        <p class="eje-txt" id="titulo-eje">ALCANCE · MILES</p>
+      </div>
+
+      <div id="cifra-bloque" class="clip" data-start="0.25" data-duration="5.25" data-track-index="3">
+        <div id="cifra-mov">
+          <p id="cifra"><span id="numero">0</span><span id="pct">%</span></p>
+          <p id="cifra-etiqueta">más alcance</p>
+          <p id="fuente">ENE–JUN · DATOS DE EJEMPLO</p>
+        </div>
+      </div>
+
+      <div id="barras" class="clip capa" data-start="0.75" data-duration="4.95" data-track-index="4">
+        <i class="barra atras" id="b0" style="left: 898px; top: 620px; height: 240px"></i>
+        <i class="barra atras" id="b1" style="left: 1058px; top: 584px; height: 276px"></i>
+        <i class="barra atras" id="b2" style="left: 1218px; top: 598px; height: 262px"></i>
+        <i class="barra atras" id="b3" style="left: 1378px; top: 548px; height: 312px"></i>
+        <i class="barra atras" id="b4" style="left: 1538px; top: 520px; height: 340px"></i>
+        <i class="barra" id="b5" style="left: 1698px; top: 412px; height: 448px"></i>
+        <p class="mes" id="m0" style="left: 880px">ENE</p>
+        <p class="mes" id="m1" style="left: 1040px">FEB</p>
+        <p class="mes" id="m2" style="left: 1200px">MAR</p>
+        <p class="mes" id="m3" style="left: 1360px">ABR</p>
+        <p class="mes" id="m4" style="left: 1520px">MAY</p>
+        <p class="mes" id="m5" style="left: 1680px">JUN</p>
+      </div>
+
+      <div id="linea-capa" class="clip capa" data-start="1.75" data-duration="3.75" data-track-index="5" data-layout-allow-overflow>
+        <svg id="trazo" width="1920" height="1080" viewBox="0 0 1920 1080">
+          <path id="linea-brillo" d="M940 620 L1100 584 L1260 598 L1420 548 L1580 520 L1740 412" fill="none" stroke="#f59e0b" stroke-opacity="0.22" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="848 1696" stroke-dashoffset="848" />
+          <path id="linea" d="M940 620 L1100 584 L1260 598 L1420 548 L1580 520 L1740 412" fill="none" stroke="#f59e0b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="848 1696" stroke-dashoffset="848" />
+        </svg>
+        <i class="vertice" id="v0" style="left: 940px; top: 620px"></i>
+        <i class="vertice" id="v1" style="left: 1100px; top: 584px"></i>
+        <i class="vertice" id="v2" style="left: 1260px; top: 598px"></i>
+        <i class="vertice" id="v3" style="left: 1420px; top: 548px"></i>
+        <i class="vertice" id="v4" style="left: 1580px; top: 520px"></i>
+        <i id="punta"></i>
+        <div id="globo"><span>+32 %</span></div>
+      </div>
+
+      <p id="rotulo-estilo" class="clip rotulo" data-start="0" data-duration="6" data-track-index="6"><span>DATOS Y GRÁFICAS</span></p>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // Puntos de la línea (la cima de cada barra) y fracción del largo en que cae cada vértice.
+      const P = [[940, 620], [1100, 584], [1260, 598], [1420, 548], [1580, 520], [1740, 412]];
+      const largos = P.slice(1).map((p, i) => Math.hypot(p[0] - P[i][0], p[1] - P[i][1]));
+      const total = largos.reduce((a, b) => a + b, 0);
+      const fraccion = [0];
+      largos.forEach((l, i) => fraccion.push(fraccion[i] + l / total));
+      // Inversas de los eases usados (power2 = cúbico), para saber cuándo pasa la punta por cada vértice.
+      const invInOut = (f) => (f < 0.5 ? Math.cbrt(f / 4) : 1 - Math.cbrt((1 - f) / 4));
+      const invIn = (f) => Math.cbrt(f);
+
+      // 1 · Los ejes se dibujan desde el origen.
+      tl.fromTo('#eje-y', { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: 0.55, ease: 'power3.inOut' }, 0);
+      tl.fromTo('#eje-x', { scaleX: 0, transformOrigin: '0% 50%' }, { scaleX: 1, duration: 0.6, ease: 'power3.inOut' }, 0.04);
+      tl.fromTo('.marca', { opacity: 0, x: 10 }, { opacity: 1, x: 0, duration: 0.35, ease: 'power2.out', stagger: -0.06 }, 0.2);
+      tl.fromTo('#titulo-eje', { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'power2.out' }, 0.35);
+
+      // 2 · La cifra cuenta de 0 a 87 en 1.5 s y se detiene; su etiqueta llega después.
+      tl.fromTo('#cifra', { opacity: 0, filter: 'blur(14px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.35, ease: 'power2.out' }, 0.3);
+      tl.fromTo('#numero', { textContent: 0 }, { textContent: 87, snap: { textContent: 1 }, duration: 1.4, ease: 'power1.out' }, 0.3);
+      tl.fromTo('#cifra-etiqueta', { opacity: 0, filter: 'blur(6px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.4, ease: 'power2.out' }, 0.95);
+      tl.fromTo('#fuente', { opacity: 0 }, { opacity: 1, duration: 0.4, ease: 'power2.out' }, 1.2);
+
+      // 3 · Seis barras crecen escalonadas (70 ms); cada mes llega después de su barra.
+      for (let i = 0; i < 6; i++) {
+        tl.fromTo(`#b${i}`, { scaleY: 0, transformOrigin: '50% 100%' }, { scaleY: 1, duration: 0.8, ease: 'power4.out' }, 0.8 + i * 0.07);
+        tl.fromTo(`#m${i}`, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out' }, 0.95 + i * 0.07);
+      }
+
+      // 4 · La línea ámbar se dibuja sobre las barras; un punto viaja en su punta y los vértices se encienden al pasar.
+      const DIBUJO = { inicio: 1.8, dura: 1.4, ease: 'power2.inOut' };
+      // (Opacidad 0 fuera del trazo: un guion de largo cero con punta redonda dejaría un punto suelto.)
+      tl.fromTo('#linea, #linea-brillo', { opacity: 0 }, { opacity: 1, duration: 0.02 }, DIBUJO.inicio);
+      // El trazo se mide en píxeles reales (el largo de la polilínea), igual que el recorrido del punto: la punta del trazo queda siempre bajo el punto.
+      document.querySelectorAll('#linea, #linea-brillo').forEach((el) => el.setAttribute('stroke-dasharray', `${total} ${total * 2}`));
+      tl.fromTo('#linea, #linea-brillo', { attr: { 'stroke-dashoffset': total } }, { attr: { 'stroke-dashoffset': 0 }, duration: DIBUJO.dura, ease: DIBUJO.ease }, DIBUJO.inicio);
+      tl.fromTo('#punta', { offsetDistance: '0%' }, { offsetDistance: '100%', duration: DIBUJO.dura, ease: DIBUJO.ease }, DIBUJO.inicio);
+      tl.fromTo('#punta', { scale: 0 }, { scale: 1, duration: 0.25, ease: 'power3.out' }, DIBUJO.inicio - 0.05);
+      for (let i = 0; i < 5; i++) {
+        const t = DIBUJO.inicio + DIBUJO.dura * invInOut(fraccion[i]);
+        tl.fromTo(`#v${i}`, { scale: 0 }, { scale: 1, duration: 0.22, ease: 'power3.out' }, t);
+      }
+
+      // 5 · El globo «+32 %» aparece junto al último punto.
+      tl.fromTo('#globo', { opacity: 0, scale: 0.9, transformOrigin: '100% 100%' }, { opacity: 1, scale: 1, duration: 0.35, ease: 'power3.out' }, 3.22);
+
+      // 6 · Salida: el globo y el punto se van, la línea se recoge, las barras bajan al revés y la cifra se desenfoca.
+      tl.to('#globo', { opacity: 0, scale: 0.94, duration: 0.2, ease: 'power2.in' }, 4.8);
+      tl.to('#punta', { scale: 0, duration: 0.2, ease: 'power3.in' }, 4.8);
+      const RECOGE = { inicio: 4.88, dura: 0.45 };
+      tl.to('#linea, #linea-brillo', { attr: { 'stroke-dashoffset': total }, duration: RECOGE.dura, ease: 'power2.in' }, RECOGE.inicio);
+      tl.to('#linea, #linea-brillo', { opacity: 0, duration: 0.02 }, RECOGE.inicio + RECOGE.dura - 0.02);
+      for (let i = 0; i < 5; i++) {
+        const t = RECOGE.inicio + RECOGE.dura * invIn(1 - fraccion[i]);
+        tl.to(`#v${i}`, { scale: 0, duration: 0.12, ease: 'power2.in' }, Math.max(RECOGE.inicio, t - 0.06));
+      }
+      for (let i = 5; i >= 0; i--) {
+        const t = 4.95 + (5 - i) * 0.06;
+        tl.to(`#b${i}`, { scaleY: 0, duration: 0.38, ease: 'power3.in' }, t);
+        tl.to(`#m${i}`, { opacity: 0, duration: 0.2, ease: 'power2.in' }, t + 0.08);
+      }
+      tl.to('#cifra', { opacity: 0, filter: 'blur(16px)', duration: 0.4, ease: 'power2.in' }, 4.86);
+      tl.to('#cifra-etiqueta, #fuente', { opacity: 0, filter: 'blur(6px)', duration: 0.3, ease: 'power2.in' }, 4.92);
+      tl.to('.marca, #titulo-eje', { opacity: 0, duration: 0.25, ease: 'power2.in' }, 5.3);
+      tl.to('#eje-x', { scaleX: 0, duration: 0.38, ease: 'power3.in' }, 5.3);
+      tl.to('#eje-y', { scaleY: 0, duration: 0.34, ease: 'power3.in' }, 5.33);
+
+      window.__timelines['main'] = tl;
+    </script>
+  </body>
+</html>
