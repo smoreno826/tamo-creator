@@ -13,6 +13,7 @@
     "start": "node server/index.mjs --prod",
     "skills": "node scripts/sync-skills.mjs",
     "instalar-skills": "node scripts/instalar-skills.mjs",
+    "empaquetar": "node scripts/empaquetar.mjs",
     "revisar": "node scripts/revisar-colaboracion.mjs",
     "estilos": "node scripts/estilos.mjs",
     "tipos": "node scripts/estilos.mjs --tipos",

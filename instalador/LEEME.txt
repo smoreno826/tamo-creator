@@ -1,0 +1,75 @@
+﻿TAMO CREATOR · instalación en Windows
+=====================================
+
+TAMO CREATOR te guía para producir motion graphics, video con IA generativa y
+animación 3D con TUS propias cuentas: Claude Code o Codex como agente,
+Higgsfield para IA generativa y Hyperframes como motor. La app es gratis, no
+cobra, no guarda llaves y no gasta créditos por su cuenta.
+
+Necesitas Windows 10 (versión 1809 o posterior) u 11, e internet.
+
+
+CÓMO INSTALAR
+-------------
+1. Extrae el ZIP: clic derecho en el ZIP > «Extraer todo…».
+2. Abre la carpeta que se crea y da doble clic en «Instalar TAMO CREATOR».
+3. Sigue los pasos de la ventana. Suele tardar de 3 a 10 minutos, según tu internet.
+
+
+QUÉ HACE EL INSTALADOR
+----------------------
+- Revisa si tienes Node.js 22 o superior, Git y FFmpeg. Si falta alguno, lo
+  instala con winget, el instalador de programas de Windows. Para eso Windows
+  te pide permiso una vez, con su aviso «¿Quieres permitir que esta aplicación
+  haga cambios en el dispositivo?». Si ya los tienes, ese aviso no aparece.
+- Copia la app a  %LOCALAPPDATA%\Programs\TAMO CREATOR  (solo para tu usuario).
+- Instala sus piezas, Hyperframes incluido, y prepara el navegador con el que
+  Hyperframes exporta (si no lo tienes, lo descarga).
+- Te pregunta si instala Claude Code, Codex y Higgsfield, los programas
+  oficiales de cada servicio.
+- Copia las skills incluidas a Claude Code y Codex, sin tocar las que ya tengas.
+- Crea el acceso con logotipo en el menú Inicio y en el escritorio, y registra
+  la app en Configuración > Aplicaciones para desinstalarla como cualquier
+  programa.
+
+
+LO QUE NO HACE
+--------------
+- No inicia sesión por ti, no ve tus contraseñas y no guarda llaves.
+- No gasta créditos ni uso de tus cuentas.
+- No pide permiso de administrador para la app: solo para Node.js, Git o
+  FFmpeg, si faltan.
+
+
+AVISOS DE WINDOWS QUE PUEDES VER
+--------------------------------
+- «Windows protegió tu equipo» o «No se puede comprobar el editor»: pueden
+  aparecer porque el instalador no tiene firma digital. Si descargaste el ZIP
+  del repositorio oficial (enlace abajo), elige «Más información» > «Ejecutar
+  de todas formas», o «Ejecutar».
+- El aviso de permiso de administrador, solo si hay que instalar Node.js, Git
+  o FFmpeg.
+
+
+DESPUÉS DE INSTALAR
+-------------------
+- Presiona la tecla Windows, escribe TAMO CREATOR y da Enter.
+- La primera vez verás «Antes de empezar». Después ve a «Cuentas» e inicia
+  sesión con tus cuentas, con un botón por servicio.
+
+
+ACTUALIZAR
+----------
+Descarga el ZIP de la versión nueva y vuelve a instalar. Tus proyectos y tu
+configuración se quedan como están.
+
+
+DESINSTALAR
+-----------
+Configuración > Aplicaciones > TAMO CREATOR > Desinstalar.
+Tus proyectos se quedan en  %LOCALAPPDATA%\Programs\TAMO CREATOR\proyectos.
+Node.js, Git, FFmpeg y los programas de cada servicio siguen instalados: si ya
+no los usas, quítalos aparte.
+
+
+Código fuente y avisos: https://github.com/smoreno826/tamo-creator

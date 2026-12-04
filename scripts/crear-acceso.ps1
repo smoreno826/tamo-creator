@@ -10,9 +10,16 @@ $raiz = Split-Path -Parent $PSScriptRoot
 $icono = Join-Path $raiz 'public\tamo-creator.ico'
 $inicio = Join-Path ([Environment]::GetFolderPath('Programs')) 'TAMO CREATOR.lnk'
 $escritorio = Join-Path ([Environment]::GetFolderPath('Desktop')) 'TAMO CREATOR.lnk'
+$lanzador = Join-Path $raiz 'scripts\abrir.ps1'
 
 if ($Quitar) {
-  foreach ($a in @($inicio, $escritorio)) { if (Test-Path $a) { Remove-Item $a -Confirm:$false; Write-Host "Quitado: $a" } }
+  # Solo los accesos que abren ESTA copia de la app (la instalada y la del repositorio pueden convivir).
+  $shell = New-Object -ComObject WScript.Shell
+  foreach ($a in @($inicio, $escritorio)) {
+    if (-not (Test-Path $a)) { continue }
+    if (([string]$shell.CreateShortcut($a).Arguments).IndexOf($lanzador, [StringComparison]::OrdinalIgnoreCase) -lt 0) { Write-Host "Se deja: $a (abre otra copia de la app)"; continue }
+    Remove-Item $a -Confirm:$false; Write-Host "Quitado: $a"
+  }
   exit 0
 }
 
@@ -53,7 +60,6 @@ if (-not (Test-Path $icono)) {
 
 # --- accesos directos ---
 $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$lanzador = Join-Path $raiz 'scripts\abrir.ps1'
 $shell = New-Object -ComObject WScript.Shell
 $destinos = @($inicio)
 if (-not $SinEscritorio) { $destinos += $escritorio }

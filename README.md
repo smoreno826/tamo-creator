@@ -33,6 +33,19 @@ TAMO CREATOR hace cuatro cosas:
 
 ## Instalación
 
+### Windows, con el instalador (sin Git ni terminal)
+
+1. Consigue el ZIP `TAMO-CREATOR-<versión>-Windows.zip`. Desde el repositorio se arma con `npm run empaquetar` y queda en `dist-instalador/`.
+2. Extráelo (clic derecho → «Extraer todo…») y da doble clic en **Instalar TAMO CREATOR**.
+3. Sigue los pasos de la ventana. El instalador:
+   - revisa Node.js 22 o superior, Git y FFmpeg. Si falta alguno, lo instala con winget, y **solo entonces** Windows muestra su aviso de permiso de administrador (una vez);
+   - copia la app a `%LOCALAPPDATA%\Programs\TAMO CREATOR`, solo para tu usuario, e instala sus piezas, Hyperframes incluido, con el navegador con el que exporta;
+   - te pregunta si instala Claude Code, Codex y Higgsfield, copia las skills incluidas sin tocar las tuyas, crea el acceso con logotipo en el menú Inicio y registra la app en **Configuración → Aplicaciones**, desde donde se desinstala.
+
+No inicia sesión por ti, no ve tus contraseñas, no guarda llaves y no gasta créditos. Como no tiene firma digital, Windows puede mostrar «Windows protegió tu equipo»: elige «Más información» → «Ejecutar de todas formas». Para actualizar, instala el ZIP nuevo encima: tus proyectos y tu `.env` se quedan. Al desinstalar también se quedan, y Node.js, Git, FFmpeg y los programas de cada servicio siguen instalados.
+
+### Con Git (para desarrollar, también en macOS y Linux)
+
 Necesitas [Node.js 22 o superior](https://nodejs.org) (lo pide Hyperframes) y Git.
 
 **Windows**
@@ -81,7 +94,7 @@ Abre <http://localhost:5180>. La app solo escucha en tu computadora y solo acept
 powershell -ExecutionPolicy Bypass -File scripts\crear-acceso.ps1
 ```
 
-Crea un acceso con el logotipo en el menú Inicio y en el escritorio. Después basta presionar la tecla Windows, escribir **TAMO CREATOR** y dar Enter: enciende el servidor si hace falta y abre la app en su propia ventana. Para quitarlo, el mismo comando con `-Quitar`.
+Crea un acceso con el logotipo en el menú Inicio y en el escritorio. Después basta presionar la tecla Windows, escribir **TAMO CREATOR** y dar Enter: enciende el servidor si hace falta y abre la app en su propia ventana. Si está abierto el servidor de otra copia de la app (por ejemplo, la instalada con el ZIP), lo cambia por el de esta, salvo que esté produciendo o generando algo. Para quitarlo, el mismo comando con `-Quitar`: solo quita los accesos que abren esa copia.
 
 | Pantalla | Qué haces |
 | --- | --- |
@@ -189,7 +202,8 @@ colaboradores/
     parametros/    parámetros de corrección: la app los carga sola
 docs/BITACORA.md   registro del proceso
 skills/            skills para Claude Code y Codex (ver skills/README.md)
-scripts/           instalación, copia de skills, revisión de colaboración, render de las muestras
+scripts/           instalación, copia de skills, revisión de colaboración, render de las muestras, armado del ZIP
+instalador/        el instalador de Windows que va en el ZIP: doble clic, requisitos con winget y desinstalador
 ```
 
 ## Pruebas sin gastar
@@ -219,5 +233,6 @@ Versión 0.3.
 
 - **Probado sin gastar ninguna cuenta:** el recorrido completo en Windows con Claude Code y Hyperframes reales (producir, exportar un MP4, responder y detener), con respuestas simuladas en lugar del modelo. También la aprobación de créditos, con un Higgsfield falso. Solo se hicieron consultas gratuitas al real.
 - **Instaladores:** se probaron desde cero en Windows, simulando las instalaciones globales. El de macOS y Linux se probó con Git Bash en Windows, pero todavía no en una Mac ni en Linux.
+- **Instalador con ZIP (Windows):** se probó en una carpeta temporal: instalar, actualizar conservando proyectos y `.env`, arrancar el servidor y desinstalar. La instalación de Node.js, Git y FFmpeg con permiso de administrador, los accesos y el registro en Aplicaciones no se ejecutaron de verdad en esa prueba (el registro sí, en una clave de prueba que se borró).
 - **La ventana de producción, las correcciones desde la app y el acceso completo** se probaron con el Claude falso (pruebas automáticas y laboratorio), no con una producción real del modelo.
 - **Todavía sin probar:** un video hecho por el modelo real, una generación pagada de Higgsfield y Codex. Sus comandos, incluidos los de acceso completo, se revisaron con el código oficial de la versión 0.172.0, pero no se han ejecutado.

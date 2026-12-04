@@ -1,0 +1,4 @@
+# Windows necesita estos archivos con finales de línea CRLF (un .cmd con LF puede fallar).
+# Así el ZIP del instalador sale bien aunque se arme en otra computadora.
+*.cmd text eol=crlf
+instalador/LEEME.txt text eol=crlf

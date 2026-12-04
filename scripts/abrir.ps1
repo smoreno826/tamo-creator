@@ -1,6 +1,7 @@
 # TAMO CREATOR - lanzador.
 # Enciende el servidor local si no esta corriendo y abre la app en su propia ventana.
-# Si quedo abierto un servidor de una version anterior, lo reinicia
+# Si quedo abierto un servidor de una version anterior, o el de OTRA copia de la app
+# (por ejemplo, la instalada y la del repositorio), lo cambia por el de esta copia
 # (nunca durante una produccion ni mientras se genera algo en Higgsfield).
 # Lo usa el acceso directo del menu Inicio (ver scripts\crear-acceso.ps1).
 #
@@ -18,21 +19,28 @@ if (Test-Path -LiteralPath $envFile) {
 }
 $url = "http://localhost:$puerto"
 $base = "http://127.0.0.1:$puerto"
+# Con su ruta completa: asi se distingue el servidor de esta copia del de otra.
+$servidor = Join-Path $raiz 'server\index.mjs'
 
 function Responde {
   # Por IP y no por "localhost": en Windows PowerShell el nombre tarda ~2 s en resolverse y la revision daria falso.
   try { $r = Invoke-WebRequest -Uri "$base/favicon.svg" -UseBasicParsing -TimeoutSec 3; return $r.StatusCode -eq 200 } catch { return $false }
 }
 
-# Devuelve el proceso del servidor solo si es de TAMO CREATOR, quedo desactualizado y no hay una produccion en curso.
+# Devuelve el proceso del servidor solo si es de TAMO CREATOR, quedo desactualizado (o es de otra copia)
+# y no hay una produccion en curso.
 function Get-ServidorViejo {
   $con = Get-NetTCPConnection -LocalPort $puerto -State Listen | Select-Object -First 1
   if (-not $con) { return $null }
   $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($con.OwningProcess)"
   if (-not $p -or $p.Name -ne 'node.exe' -or $p.CommandLine -notmatch 'server[\\/]index\.mjs') { return $null }
-  $archivos = @(Get-ChildItem -Path (Join-Path $raiz 'server') -Filter '*.mjs') + @(Get-Item -LiteralPath (Join-Path $raiz 'package.json'), (Join-Path $raiz 'src\data\opciones.js'))
-  $ultimo = ($archivos | Measure-Object -Property LastWriteTime -Maximum).Maximum
-  if (-not $ultimo -or $ultimo -le $p.CreationDate) { return $null }
+  # Arrancado con ruta completa (este lanzador lo hace asi) y de otra carpeta: es otra copia de la app.
+  $otraCopia = ($p.CommandLine -match '[A-Za-z]:\\[^"]*\\server\\index\.mjs') -and ($p.CommandLine.IndexOf($servidor, [StringComparison]::OrdinalIgnoreCase) -lt 0)
+  if (-not $otraCopia) {
+    $archivos = @(Get-ChildItem -Path (Join-Path $raiz 'server') -Filter '*.mjs') + @(Get-Item -LiteralPath (Join-Path $raiz 'package.json'), (Join-Path $raiz 'src\data\opciones.js'))
+    $ultimo = ($archivos | Measure-Object -Property LastWriteTime -Maximum).Maximum
+    if (-not $ultimo -or $ultimo -le $p.CreationDate) { return $null }
+  }
   # Solo se reinicia si el servidor CONFIRMA que no hay produccion ni generaciones de Higgsfield en curso.
   # Ante cualquier duda, no se toca.
   try {
@@ -64,7 +72,7 @@ if (-not (Responde)) {
   if (-not (Test-Path -LiteralPath (Join-Path $raiz 'node_modules\hyperframes'))) {
     Start-Process -FilePath 'cmd.exe' -ArgumentList '/c', 'npm install' -WorkingDirectory $raiz -Wait
   }
-  Start-Process -FilePath $node -ArgumentList 'server/index.mjs' -WorkingDirectory $raiz -WindowStyle Hidden
+  Start-Process -FilePath $node -ArgumentList "`"$servidor`"" -WorkingDirectory $raiz -WindowStyle Hidden
   for ($i = 0; $i -lt 60 -and -not (Responde); $i++) { Start-Sleep -Milliseconds 500 }
 }
 

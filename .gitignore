@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# El ZIP del instalador (npm run empaquetar): se publica aparte, no en el repositorio.
+dist-instalador/
 .env
 *.log
 

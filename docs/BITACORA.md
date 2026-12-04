@@ -4,6 +4,28 @@ Registro del proceso de TAMO CREATOR. Lo más reciente va arriba. Cada entrada d
 
 ---
 
+## 2026-12-04 · Promocional corto e instalador para Windows (Santiago, con Claude Code)
+
+Santiago pidió una versión corta del demo para promocionar la app: con el estilo de animación de TAMO STUDIO, la app como producto digital en una computadora, los logos de Claude, Codex, Higgsfield y Hyperframes como el centro del funcionamiento, y un sonido profesional con su carpeta de sonidos, sin repetir. Después, actualizar el repositorio y preparar un ZIP para que un usuario nuevo instale todo, Hyperframes incluido, con el aviso de permiso de Windows.
+
+**Qué se hizo**
+- **Promocional de 56 s** (fuera del repositorio, en `video-demo/promo/`, que no se publica): composición de Hyperframes con el lenguaje de animación de TAMO STUDIO, la app dentro de una computadora y los cuatro programas conectados a TAMO CREATOR. Las tomas de la app son del laboratorio (`npm run laboratorio`, el Claude falso) y el tramo acelerado lo dice en pantalla. Voz generada con ElevenLabs, música con licencia de Envato editada sobre sus compases y 73 efectos distintos: 70 de los paquetes de sonidos de Santiago y 3 de Envato. La música baja sola cuando habla la voz. Los créditos dicen de dónde son la música, la voz y los efectos, y que la app no está afiliada a esas marcas.
+- **Instalador para Windows** (`instalador/`, `npm run empaquetar`): un ZIP con «Instalar TAMO CREATOR» (doble clic), un `LEEME.txt` y la app. Revisa Node.js 22+, Git y FFmpeg; si falta alguno, lo instala con winget en una sola ventana con permiso de administrador, y solo entonces sale el aviso de Windows. Copia la app a `%LOCALAPPDATA%\Programs\TAMO CREATOR`, corre `npm ci` (Hyperframes 0.9.9), prepara el navegador con el que Hyperframes exporta, pregunta por Claude Code, Codex y Higgsfield, instala las skills sin tocar las que ya existen, crea el acceso y registra la app en Configuración → Aplicaciones con su desinstalador.
+- **Lanzador:** el servidor arranca con su ruta completa. Así el lanzador distingue la copia instalada de la del repositorio y, si el servidor abierto es de otra copia, lo cambia por el suyo (solo si confirma que no hay producción ni generaciones). `crear-acceso.ps1 -Quitar` solo quita los accesos de su propia copia.
+
+**Decisiones**
+- La app se instala por usuario y sin permiso de administrador. El permiso se pide solo para Node.js, Git o FFmpeg: pedirlo siempre sería pedir de más.
+- Actualizar y desinstalar nunca borran `proyectos/` ni `.env`, y solo actúan en una carpeta con la marca `.tamo-instalacion.json` que deja el instalador. En una prueba, robocopy con la ruta completa de `proyectos` en `/XD` borraba los proyectos al actualizar; por nombre los conserva, y así quedó.
+- El instalador no corre desde el repositorio (copiaría `.env`, `proyectos/` y `skills/local/`): se prueba desde el ZIP con `-Prueba -Destino <carpeta temporal>`.
+- El ZIP solo lleva lo que está en Git y no se sube al repositorio (`dist-instalador/`).
+
+**Pendiente**
+- Probarlo en una computadora limpia: la instalación real de Node.js, Git y FFmpeg con winget, el aviso de permiso, los accesos y el registro en Aplicaciones no se ejecutaron en las pruebas.
+- Firmar el instalador, para que Windows no muestre «Windows protegió tu equipo».
+- Decidir dónde se publica el ZIP (por ejemplo, en Releases de GitHub).
+
+---
+
 ## 2026-12-03 · Ejemplos reales de cada tipo, tu propia referencia y storyboard con IA (Santiago, con Claude Code)
 
 Santiago pidió cinco cosas: que las tarjetas de «Tipo de video» tengan ejemplos reales como los estilos (usando su cuenta de Higgsfield para unos 15 s con MAGI-2 y el making-of de ABDUKTION); una opción en «Estilo visual» para subir su propia referencia y que Claude la interprete; que en el Preview la IA pueda escribir el storyboard o las indicaciones por segundo, y de ahí corregir; y arreglar la línea que se salía de la ventana mientras Claude trabaja.

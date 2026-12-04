@@ -46,6 +46,7 @@ La de TAMO STUDIO (tamostudio.mx): carbón `#1b1d1a`, ámbar `#ffb700`, crema `#
 | `colaboradores/santiago/` · `colaboradores/jriesgo/` | Trabajo en bruto de cada quien |
 | `colaboradores/jriesgo/parametros/*.json` | Parámetros de corrección; la app los carga sola |
 | `pruebas/` | `npm run probar`: pruebas con un Claude, un Codex y un Higgsfield falsos. Correrlas al tocar `server/`, `src/lib/` o `pruebas/`. `npm run laboratorio` abre la app con esos mismos programas falsos (puerto 5190) para probar la interfaz sin gastar ni tocar tus sesiones; su Claude falso hace una producción de demostración de medio minuto (`DEMO=3` la alarga) y deja una muestra de estilo como video |
+| `instalador/` · `scripts/empaquetar.mjs` | El instalador de Windows para quien no usa Git (doble clic, requisitos con winget y permiso de administrador solo si faltan, desinstalador en Aplicaciones). `npm run empaquetar` arma el ZIP en `dist-instalador/` con el último commit. Probarlo con `-Prueba -Destino <carpeta temporal>`: sin UAC, accesos ni registro |
 | `docs/BITACORA.md` | Registro del proceso (requisito del proyecto) |
 | `skills/` | `vendor/` publicable (incluye Hyperframes), `licencias/` de los repos que no la traen en cada skill, `local/` solo en la máquina de cada quien |
 
